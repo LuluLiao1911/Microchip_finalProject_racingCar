@@ -1,0 +1,16 @@
+# 改動這些檔案的 PR 會自動請擁有者審查。
+# 把 @A-帳號 等換成組員的 GitHub 帳號後，刪掉行首的 # 即可生效。
+# /common/              @A-帳號
+# /referee/main.c       @A-帳號
+# /car/main.c           @B-帳號
+# /car/drive.*          @B-帳號
+# /car/battery.*        @B-帳號
+# /car/fx.*             @B-帳號
+# /car/game.*           @C-帳號
+# /car/effects.*        @C-帳號
+# /car/rfid.*           @C-帳號
+# /car/zones.*          @C-帳號
+# /controller/          @D-帳號
+# /referee/lcd.*        @D-帳號
+# /referee/lights.*     @D-帳號
+# /referee/audio.*      @D-帳號

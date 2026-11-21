@@ -1,0 +1,28 @@
+# MPLAB X 產生的檔案
+**/build/
+**/dist/
+**/nbproject/private/
+**/nbproject/Makefile-*
+**/nbproject/Package-*
+*.mk
+*.o
+*.p1
+*.d
+*.pre
+*.lst
+*.sym
+*.cmf
+*.hxl
+*.sdb
+*.obj
+*.rlf
+*.elf
+debug/
+# 燒錄用的 hex 由 MPLAB X 編譯產生，不放進 repo
+*.hex
+# 系統檔
+.DS_Store
+Thumbs.db
+*.swp
+.vscode/
+.idea/
