@@ -4,7 +4,7 @@
 #include <stdio.h>
 #include <string.h>
 
-#include "xc.h"
+#include "../../../common/pins.h" /* 所有測試的腳位名稱沿用正式映射 */
 /* 將韌體的 main 改名後納入本檔，測試自己的 main 可逐圈呼叫 car_task。 */
 #define main pic_main
 #include "../../../car/main.c"
@@ -36,7 +36,7 @@ void system_init(void) {}              /* 桌面測試用變數保存周邊狀�
 /* 驗證輸入的 ADC 通道是 AN2，回傳本次測試指定的原始讀值。 */
 uint16_t adc_read(uint8_t channel)
 {
-    assert(channel == 2);
+    assert(channel == ADC_CH_AN2);
     return analog;
 }
 /* 回傳一個模擬 UART 字元或 -1，讀完後清空輸入。 */
@@ -105,7 +105,7 @@ void effects_apply(int8_t *throttle, int8_t *steer, uint8_t *cap)
 
 #if !UART_STUB
 /* 模擬 nRF 的單格接收佇列。每條 pipe 各有最新 ACK 與寫入次數。 */
-static uint8_t rx_pipe, rx_len, rx_bytes[32], rx_ready, rf_channel;
+static uint8_t rx_pipe, rx_len, rx_bytes[NRF_MAX_PAYLOAD], rx_ready, rf_channel;
 static unsigned ctrl_acks, ref_acks;
 static car_status_t ctrl_ack;
 static car_report_t ref_ack;
@@ -169,9 +169,9 @@ static uint16_t right_pwm(void) { return (4u * CCPR2L) + CCP2CONbits.DC2B; }
 /* 將紅、綠、藍腳位合併成一個 COLOR_* 值，便於檢查顏色。 */
 static uint8_t rgb(void)
 {
-    return LATEbits.LATE0 * COLOR_RED |
-           LATEbits.LATE1 * COLOR_GREEN |
-           LATEbits.LATE2 * COLOR_BLUE;
+    return PIN_OUT1 * COLOR_RED |
+           PIN_OUT2 * COLOR_GREEN |
+           PIN_OUT3 * COLOR_BLUE;
 }
 
 /* ms 為要推進的毫秒數。每加 1 ms 呼叫一次 task，例如 drive_task 或 car_task。 */
@@ -205,7 +205,7 @@ static void test_drive(void)
     /* 接近 UINT32_MAX 開始測試，第一個 10 ms 週期會跨過時鐘回繞。 */
     fixture(UINT32_MAX - 5u);
     drive_init();
-    assert(PR2 == 199 && T2CON == 0x05 && LATDbits.LATD6);
+    assert(PR2 == 199 && T2CON == 0x05 && PIN_STBY);
     assert(!left_pwm() && !right_pwm());
 
     /* ±8 應落在死區。油門與轉向同為 100 時，左輪滿目標、右輪為零。 */
@@ -222,14 +222,14 @@ static void test_drive(void)
     advance(230, drive_task);
     assert(left_pwm() == 768);
     advance(10, drive_task);
-    assert(left_pwm() == 800 && LATDbits.LATD2 && !LATDbits.LATD3);
+    assert(left_pwm() == 800 && PIN_AIN1 && !PIN_AIN2);
     drive_stop();
     assert(!left_pwm() && !right_pwm());
 
     /* 原地左轉要求左輪反轉、右輪正轉，PWM 上限可低於起轉門檻。 */
     drive_set(0, -100);
     advance(10, drive_task);
-    assert(LATDbits.LATD3 && LATDbits.LATD4);
+    assert(PIN_AIN2 && PIN_BIN1);
     drive_set_cap(15);
     advance(10, drive_task);
     assert(left_pwm() == 120 && right_pwm() == 120);
@@ -244,11 +244,11 @@ static void test_drive(void)
     advance(30, drive_task);
     drive_set(-9, 0);
     advance(20, drive_task);
-    assert(LATDbits.LATD2 && !LATDbits.LATD3);
+    assert(PIN_AIN1 && !PIN_AIN2);
     advance(10, drive_task);
-    assert(!left_pwm() && !LATDbits.LATD2 && !LATDbits.LATD3);
+    assert(!left_pwm() && !PIN_AIN1 && !PIN_AIN2);
     advance(10, drive_task);
-    assert(left_pwm() == DRIVE_MIN_PWM * 8u && LATDbits.LATD3);
+    assert(left_pwm() == DRIVE_MIN_PWM * 8u && PIN_AIN2);
     puts("PASS H5 dead zone / mixing / cap / 250 ms ramp / reversal / stop");
 }
 
@@ -272,21 +272,21 @@ static void test_battery_and_fx(void)
     fx_show(COLOR_PURPLE, 4);
     fx_beep(3);
     fx_task();
-    assert(rgb() == COLOR_PURPLE && LATBbits.LATB0);
+    assert(rgb() == COLOR_PURPLE && PIN_OUT4);
     advance(100, fx_task);
-    assert(!LATBbits.LATB0);
+    assert(!PIN_OUT4);
     /* 重送相同燈號設定應保持相位，第 125 ms 進入熄燈半週期。 */
     fx_show(COLOR_PURPLE, 4);
     advance(25, fx_task);
     assert(rgb() == COLOR_OFF);
     advance(75, fx_task);
-    assert(LATBbits.LATB0);
+    assert(PIN_OUT4);
     advance(50, fx_task);
     assert(rgb() == COLOR_PURPLE);
     advance(150, fx_task);
-    assert(LATBbits.LATB0);
+    assert(PIN_OUT4);
     advance(100, fx_task);
-    assert(!LATBbits.LATB0);
+    assert(!PIN_OUT4);
     /* 8 Hz 一週期 125 ms。第 63 ms 熄燈，第 125 ms 再亮。 */
     fx_show(COLOR_RED, 8);
     advance(62, fx_task);
@@ -334,23 +334,24 @@ static void test_s3(void)
     key('q');
     /* 從最後一筆手把資料起算。剩 1 ms 時應仍有 PWM，逾時那一圈則歸零。 */
     uint32_t timeout = CAR_CTRL_TIMEOUT_MS - (uint32_t)(now_ms - car.last_ctrl_ms);
+    assert(timeout > 0 && timeout <= CAR_CTRL_TIMEOUT_MS);
     advance(timeout - 1u, car_task);
     assert(left_pwm() && right_pwm());
     advance(1, car_task);
     assert(!left_pwm() && !right_pwm());
     advance(20, car_task);
-    assert(rgb() == COLOR_WHITE && !LATBbits.LATB0);
+    assert(rgb() == COLOR_WHITE && !PIN_OUT4);
 
     /* 恢復送包後，依序驗證左轉、右轉、後退、搖桿歸零。 */
     key('a');
     advance(80, car_task);
-    assert(LATDbits.LATD3 && LATDbits.LATD4);
+    assert(PIN_AIN2 && PIN_BIN1);
     key('d');
     advance(370, car_task);
-    assert(LATDbits.LATD2 && LATDbits.LATD5);
+    assert(PIN_AIN1 && PIN_BIN2);
     key('s');
     advance(370, car_task);
-    assert(LATDbits.LATD3 && LATDbits.LATD5);
+    assert(PIN_AIN2 && PIN_BIN2);
     key(' ');
     advance(370, car_task);
     assert(!left_pwm() && !right_pwm());
@@ -365,6 +366,11 @@ static void test_s3(void)
     key('c');
     advance(60, car_task);
     assert(attack_seq == 2 && attack_item == ITEM_CHAOS);
+    /* 攻擊序號的 0 保留給「無攻擊」，模擬裁判台從 255 回到 1 並轉送給 S4。 */
+    uart_ref.attack_seq = UINT8_MAX;
+    key('b');
+    advance(60, car_task);
+    assert(attack_seq == 1 && attack_item == ITEM_BANANA);
     key('m');
     puts("PASS S3 UART keys / disconnect at 300 ms / recovery / race and attack events");
 }
@@ -376,7 +382,7 @@ static void test_s3(void)
     version_reg = 0x92;
     car_init();
     /* 開機先備妥兩條 pipe 的 ACK，手把未連線時狀態應帶有斷線旗標。 */
-    assert(rf_channel == (NODE_ID == 1 ? 76 : 100));
+    assert(rf_channel == (NODE_ID == NODE_CAR1 ? RF_CH_CAR1 : RF_CH_CAR2));
     assert(ctrl_acks == 1 && ctrl_ack.type == PKT_CAR_STATUS && ctrl_ack.fx_flags == FXF_LINK_LOST);
     assert(ref_acks == 1 && ref_ack.type == PKT_CAR_REPORT);
 
@@ -416,7 +422,10 @@ static void test_s3(void)
     ctrl.throttle = 101;
     radio_packet(RF_PIPE_CTRL, &ctrl, sizeof ctrl);
     assert(ctrl_acks == acks);
-    advance(199, car_task);
+    /* 以協定門檻減去已經過的時間，推到手把逾時前一毫秒。 */
+    uint32_t ctrl_remaining = CAR_CTRL_TIMEOUT_MS - (uint32_t)(now_ms - car.last_ctrl_ms);
+    assert(ctrl_remaining > 0 && ctrl_remaining <= CAR_CTRL_TIMEOUT_MS);
+    advance(ctrl_remaining - 1u, car_task);
     assert(left_pwm());
     advance(1, car_task);
     assert(!left_pwm() && !right_pwm());
@@ -432,7 +441,10 @@ static void test_s3(void)
     }
     assert(left_pwm());
     radio_packet(RF_PIPE_CTRL, &ctrl, sizeof ctrl);
-    advance(29, car_task);
+    /* 手把繼續送包，只讓裁判台連線逼近逾時門檻。 */
+    uint32_t ref_remaining = CAR_REF_TIMEOUT_MS - (uint32_t)(now_ms - car.last_ref_ms);
+    assert(ref_remaining > 0 && ref_remaining <= CAR_REF_TIMEOUT_MS);
+    advance(ref_remaining - 1u, car_task);
     assert(left_pwm());
     advance(1, car_task);
     assert(!left_pwm() && !right_pwm()); /* 裁判台最後一包已過 1000 ms */
@@ -450,7 +462,7 @@ static void test_s3(void)
     new_item = 1;
     radio_packet(RF_PIPE_CTRL, &ctrl, sizeof ctrl);
     advance(20, car_task);
-    assert(rgb() == COLOR_YELLOW && LATBbits.LATB0);
+    assert(rgb() == COLOR_YELLOW && PIN_OUT4);
     fx_flags = FXF_CHAOS | FXF_BOOST;
     advance(20, car_task);
     assert(rgb() == COLOR_PURPLE);
@@ -466,6 +478,28 @@ static void test_s3(void)
     ref.race_state = RACE_FINISHED;
     radio_packet(RF_PIPE_REF, &ref, sizeof ref);
     assert(!left_pwm() && !right_pwm());
+
+    /* 道具鍵計數先到 255，再回繞到 0。兩次變化各觸發一次，重送不增加計數。 */
+    unsigned buttons_before_wrap = item_buttons;
+    ctrl.item_presses = UINT8_MAX;
+    radio_packet(RF_PIPE_CTRL, &ctrl, sizeof ctrl);
+    radio_packet(RF_PIPE_CTRL, &ctrl, sizeof ctrl);
+    assert(item_buttons == buttons_before_wrap + 1u);
+    ctrl.item_presses = 0;
+    radio_packet(RF_PIPE_CTRL, &ctrl, sizeof ctrl);
+    radio_packet(RF_PIPE_CTRL, &ctrl, sizeof ctrl);
+    assert(item_buttons == buttons_before_wrap + 2u);
+
+    /* 場次同樣依「不同」判斷。場次從 255 回繞到 0 時仍會重置一次遊戲。 */
+    unsigned resets_before_wrap = resets;
+    ref.race_id = UINT8_MAX;
+    radio_packet(RF_PIPE_REF, &ref, sizeof ref);
+    radio_packet(RF_PIPE_REF, &ref, sizeof ref);
+    assert(resets == resets_before_wrap + 1u);
+    ref.race_id = 0;
+    radio_packet(RF_PIPE_REF, &ref, sizeof ref);
+    radio_packet(RF_PIPE_REF, &ref, sizeof ref);
+    assert(resets == resets_before_wrap + 2u && ref_ack.race_id == 0);
     puts("PASS S3 radio / ACKs / malformed packets / race gating / 300 ms and 1000 ms timeouts");
 }
 #endif

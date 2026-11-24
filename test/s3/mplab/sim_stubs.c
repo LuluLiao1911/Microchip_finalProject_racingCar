@@ -19,6 +19,13 @@ enum {
     SIM_PASS = 0xa5      /* 所有檢查通過 */
 };
 
+enum {
+    SIM_STOP_INPUT_MS = 350, /* 測試在這個時刻注入 q */
+    /* 從 0 ms 開始按協定週期送包，取 q 之前最近一次送包時刻。 */
+    SIM_LAST_CTRL_MS = ((SIM_STOP_INPUT_MS - 1u) / CTRL_TX_PERIOD_MS) * CTRL_TX_PERIOD_MS,
+    SIM_CTRL_DEADLINE_MS = SIM_LAST_CTRL_MS + CAR_CTRL_TIMEOUT_MS
+};
+
 volatile uint8_t s3_sim_result;  /* 0＝執行中。可在 MPLAB X 的 Watches 讀取結果。 */
 static uint32_t sim_ms;          /* 由程式主動推進的毫秒時鐘 */
 
@@ -38,25 +45,15 @@ static uint8_t pwm_is_zero(void)
            CCP1CONbits.DC1B == 0 && CCP2CONbits.DC2B == 0;
 }
 
-void system_init(void)
-{
-    /* 讓模擬器使用本板的方向與燈號腳位。AN2 由 adc_read 替身提供。 */
-    ADCON1 = 0x0f; /* 將可用的類比腳切為數位模式，供模擬燈號使用 */
-    LATD = 0;
-    LATE = 0;
-    PIN_OUT4 = 0;
-    TRISD = 0;             /* 讓馬達方向腳可輸出 */
-    TRISE = 0;             /* 讓 RGB 車燈腳可輸出 */
-    TRISBbits.TRISB0 = 0;  /* 蜂鳴器腳設為輸出 */
-}
+/* 測試讀取 B 模組寫入的 LAT 與 CCP 暫存器，周邊由各 B 模組的 init 建立初始狀態。 */
+void system_init(void) {}
 
 uint32_t millis(void) { return sim_ms; }
 
-/* ADC 替身回傳固定的原始讀值，553 換算約為 8.1 V 電池電壓。 */
+/* 只有 pins.h 指定的電池通道回傳 553，約為 8.1 V。其他通道回傳 0。 */
 uint16_t adc_read(uint8_t channel)
 {
-    (void)channel;
-    return 553;  /* 約 8.1 V */
+    return channel == ADC_CH_AN2 ? 553 : 0;
 }
 
 /* 依測試時刻回傳一個 UART 指令。其餘時刻回傳 -1。 */
@@ -66,7 +63,7 @@ int16_t dbg_getc(void)
         case   0: return 'w'; /* 持續送前進控制，直到收到 q */
         case  60: return '1'; /* 裁判台開始倒數 */
         case 120: return '2'; /* 下一筆裁判台封包通知開跑 */
-        case 350: return 'q';  /* 最後一筆手把封包在 340 ms。 */
+        case SIM_STOP_INPUT_MS: return 'q'; /* 接下來等待手把逾時 */
         default:  return -1;
     }
 }
@@ -96,19 +93,19 @@ void game_task(void)
                 finish(FAIL_RUNNING);
             }
             break;
-        case 639:
+        case SIM_CTRL_DEADLINE_MS - 1:
             /* 最後一筆手把封包後 299 ms，應仍在驅動。 */
             if (pwm_is_zero()) {
                 finish(FAIL_TIMEOUT);
             }
             break;
-        case 640:
+        case SIM_CTRL_DEADLINE_MS:
             /* 最後一筆手把封包後滿 300 ms，應立刻將 PWM 歸零。 */
             if (!pwm_is_zero()) {
                 finish(FAIL_TIMEOUT);
             }
             break;
-        case 650:
+        case SIM_CTRL_DEADLINE_MS + RFID_POLL_MS:
             /* 斷線白燈的亮燈區段，RGB 三個輸出都應為 1。 */
             finish(PIN_OUT1 && PIN_OUT2 && PIN_OUT3 ? SIM_PASS : FAIL_LINK_LED);
             break;

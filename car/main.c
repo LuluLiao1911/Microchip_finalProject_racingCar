@@ -219,7 +219,7 @@ static void uart_receive(uint32_t now)
         case 'b':
         case 'c':
             /* 0 代表沒有攻擊，因此序號滿 255 後回到 1。b 是香蕉，c 是混亂。 */
-            uart_ref.attack_seq = uart_ref.attack_seq == 255 ? 1 : uart_ref.attack_seq + 1u;
+            uart_ref.attack_seq = uart_ref.attack_seq == UINT8_MAX ? 1 : uart_ref.attack_seq + 1u;
             uart_ref.attack_item = key == 'b' ? ITEM_BANANA : ITEM_CHAOS;
             break;
         /* m 顯示目前記錄的最長一圈主迴圈耗時。 */

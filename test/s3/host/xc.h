@@ -1,5 +1,11 @@
 #ifndef TEST_S3_XC_H
 #define TEST_S3_XC_H
+
+/* 桌面測試以 -Itest/s3/host 選到這個標頭。XC8 建置使用裝置套件的 xc.h。 */
+#ifdef __XC8
+#error "The S3 desktop xc.h was selected. Remove test/s3/host from the XC8 include path."
+#endif
+
 #include <stdint.h>
 
 /* 用一般 C 結構和變數代表 B 模組會讀寫的 PIC 暫存器，方便測試讀回數值。 */

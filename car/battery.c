@@ -1,8 +1,8 @@
 /* H4：AN2 讀取 VBAT / 3，ADC 以 5 V 為參考。 */
 #include "battery.h"
+#include "../common/pins.h"
 #include "../common/system.h"
 
-#define BATTERY_ADC_CHANNEL 2u  /* AN2 接電池的分壓訊號 */
 #define BATTERY_SAMPLES 8u     /* 取樣視窗大小 */
 #define BATTERY_LOW_MV 6800u   /* 低電壓提示門檻，單位為 mV */
 
@@ -19,7 +19,7 @@ void battery_init(void)
 
     /* 先把 8 格填滿，第一次回傳的平均值就有完整的取樣視窗。 */
     for (uint8_t i = 0; i < BATTERY_SAMPLES; ++i) {
-        samples[i] = adc_read(BATTERY_ADC_CHANNEL);
+        samples[i] = adc_read(ADC_CH_AN2); /* 電池分壓通道由 pins.h 指定 */
         sample_sum += samples[i];
     }
 }
@@ -28,7 +28,7 @@ uint16_t battery_mv(void)
 {
     /* 從總和扣掉最舊的一筆，補進新讀值，然後將索引前移一格。 */
     sample_sum -= samples[next_sample];
-    samples[next_sample] = adc_read(BATTERY_ADC_CHANNEL);
+    samples[next_sample] = adc_read(ADC_CH_AN2);
     sample_sum += samples[next_sample];
     next_sample = (next_sample + 1u) % BATTERY_SAMPLES;
 
