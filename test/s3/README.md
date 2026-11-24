@@ -41,6 +41,49 @@ sh test/s3/run-host.sh
 腳位電位、PWM 頻率、馬達方向、電壓補償後的行駛距離、真實無線延遲和 PIC 主迴圈時間，
 需上板測量。測試中的 `LOOP_MAX=0 ms` 反映固定的模擬時鐘。
 
+## 從 VS Code 到 MPLAB X IDE
+
+Git 儲存庫的根目錄是開啟後可直接看到 `car/`、`common/`、`test/` 和 `README.md` 的資料夾。
+在 VS Code 編輯並儲存這裡的 `car/*.c`。在 MPLAB X 透過 **Source Files → Add Existing Item**
+加入同一個 Git 工作目錄裡的原始檔。兩個 IDE 因此讀取同一份程式，後續只需重建。
+
+### 在 Simulator 驗證賽車端
+
+1. 建立獨立的 **Standalone Project**，例如 `S3-simulator.X`。Device 選 **PIC18F4520**，
+   Tool 選 **Simulator**，Compiler 選 **XC8**，使用 C99。
+2. 在 **Source Files** 加入 `car/main.c`、`car/drive.c`、`car/battery.c`、`car/fx.c`、
+   `common/config_bits.c` 和 `test/s3/mplab/sim_stubs.c`。測試替身會提供固定 ADC 值、
+   模擬時鐘、UART 指令及所需的遊戲 API。標頭檔使用原始碼的相對路徑和 XC8 提供的 `xc.h`。
+3. 在 **Project Properties → XC8 Compiler → Preprocessing and messages** 新增以下巨集。
+   車 2 的測試將 `NODE_ID` 設為 `2`，其他設定相同。
+
+   | 巨集 | 值 |
+   |---|---:|
+   | `NODE_ID` | 1 |
+   | `S3_SIM` | 1 |
+   | `UART_STUB` | 1 |
+   | `FREE_DRIVE` | 0 |
+   | `DEBUG` | 0 |
+
+4. 在 `sim_stubs.c` 的 `finish()` 裡，對 `NOP();` 那一行設中斷點，執行 **Debug Project**。
+   暫停後在 **Watches** 查看 `s3_sim_result`。輸入會自動送出，結果如下。
+
+   | `s3_sim_result` | 結果 |
+   |---|---|
+   | `0xA5`（十進位 165） | 全部通過 |
+   | `1` | 待機的 PWM、Timer2 設定或藍燈不符 |
+   | `2` | 倒數的 PWM 或紅燈不符 |
+   | `3` | 開跑後的 PWM 或前進方向不符 |
+   | `4` | 斷線前後的 PWM 不符 |
+   | `5` | 斷線後的白燈不符 |
+
+### 小組整合
+
+小組的正式 MPLAB X 專案使用 `car1` 或 `car2` configuration，`NODE_ID` 分別為 `1`、`2`。
+正式建置選用 `common/` 的 S1／S2 實作與 `car/` 的 RFID／S4 實作，Demo 設
+`UART_STUB=0`、`FREE_DRIVE=0`。這個分支的完整整合連結仍需要組員補齊這些模組。
+PWM 波形、實車停車時間和真實無線延遲由接上硬體後量測。
+
 ## 上板後的 UART 替身
 
 MPLAB X 設 `NODE_ID=1` 或 `2`、`UART_STUB=1`、`DEBUG=1`。此模式仍需要 S1 和

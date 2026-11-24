@@ -95,7 +95,7 @@ static void on_ref(const ref_cmd_t *pkt, uint32_t now)
 static void ack_ctrl(uint32_t now)
 {
     car_status_t status = {
-        PKT_CAR_STATUS, game_item(),
+        PKT_CAR_STATUS, (uint8_t)game_item(),
         game_fx_flags() | (ctrl_is_lost(now) ? FXF_LINK_LOST : 0),
         game_lap(), race_state(now)
     };
@@ -106,7 +106,7 @@ static void ack_ref(void)
 {
     car_report_t report = {
         PKT_CAR_REPORT, car.race_id, game_lap(), game_attacks_sent(),
-        game_last_attack(), game_item()
+        game_last_attack(), (uint8_t)game_item()
     };
     nrf_set_ack(RF_PIPE_REF, &report, sizeof report);
 }
