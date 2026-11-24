@@ -5,22 +5,24 @@
 #include "../../../car/game.h"
 #include "../../../car/rfid.h"
 
+/* 這個驗證組態用 XC8 和 UART 替身，讓倒數限制生效並關閉除錯輸出。 */
 #if !defined(__XC8) || S3_SIM != 1 || UART_STUB != 1 || FREE_DRIVE != 0 || DEBUG != 0
 #error "Use XC8 with S3_SIM=1, UART_STUB=1, FREE_DRIVE=0 and DEBUG=0"
 #endif
 
 enum {
-    FAIL_IDLE = 1,
-    FAIL_COUNTDOWN = 2,
-    FAIL_RUNNING = 3,
-    FAIL_TIMEOUT = 4,
-    FAIL_LINK_LED = 5,
-    SIM_PASS = 0xa5
+    FAIL_IDLE = 1,       /* 待機時的 PWM、Timer2 或藍燈不符 */
+    FAIL_COUNTDOWN = 2,  /* 倒數時的 PWM 或紅燈不符 */
+    FAIL_RUNNING = 3,    /* 開跑後的 PWM 或方向腳不符 */
+    FAIL_TIMEOUT = 4,    /* 斷線前後的 PWM 不符 */
+    FAIL_LINK_LED = 5,   /* 斷線後的白燈不符 */
+    SIM_PASS = 0xa5      /* 所有檢查通過 */
 };
 
 volatile uint8_t s3_sim_result;  /* 0＝執行中。可在 MPLAB X 的 Watches 讀取結果。 */
-static uint32_t sim_ms;
+static uint32_t sim_ms;          /* 由程式主動推進的毫秒時鐘 */
 
+/* 把結果代碼寫入 Watches 可見的變數，停在原地等除錯器。 */
 static void finish(uint8_t result)
 {
     s3_sim_result = result;
@@ -29,6 +31,7 @@ static void finish(uint8_t result)
     }
 }
 
+/* 檢查兩路 PWM 的高 8 位和低 2 位，全部為零時回傳 1。 */
 static uint8_t pwm_is_zero(void)
 {
     return CCPR1L == 0 && CCPR2L == 0 &&
@@ -38,28 +41,31 @@ static uint8_t pwm_is_zero(void)
 void system_init(void)
 {
     /* 讓模擬器使用本板的方向與燈號腳位。AN2 由 adc_read 替身提供。 */
-    ADCON1 = 0x0f;
+    ADCON1 = 0x0f; /* 將可用的類比腳切為數位模式，供模擬燈號使用 */
     LATD = 0;
     LATE = 0;
     PIN_OUT4 = 0;
-    TRISD = 0;
-    TRISE = 0;
-    TRISBbits.TRISB0 = 0;
+    TRISD = 0;             /* 讓馬達方向腳可輸出 */
+    TRISE = 0;             /* 讓 RGB 車燈腳可輸出 */
+    TRISBbits.TRISB0 = 0;  /* 蜂鳴器腳設為輸出 */
 }
 
 uint32_t millis(void) { return sim_ms; }
+
+/* ADC 替身回傳固定的原始讀值，553 換算約為 8.1 V 電池電壓。 */
 uint16_t adc_read(uint8_t channel)
 {
     (void)channel;
     return 553;  /* 約 8.1 V */
 }
 
+/* 依測試時刻回傳一個 UART 指令。其餘時刻回傳 -1。 */
 int16_t dbg_getc(void)
 {
     switch (sim_ms) {
-        case   0: return 'w';
-        case  60: return '1';
-        case 120: return '2';
+        case   0: return 'w'; /* 持續送前進控制，直到收到 q */
+        case  60: return '1'; /* 裁判台開始倒數 */
+        case 120: return '2'; /* 下一筆裁判台封包通知開跑 */
         case 350: return 'q';  /* 最後一筆手把封包在 340 ms。 */
         default:  return -1;
     }
@@ -70,12 +76,14 @@ void game_task(void)
     /* 主迴圈每次呼叫一次。在推進假時鐘之前檢查 PIC 暫存器。 */
     switch (sim_ms) {
         case 40:
+            /* 待機時藍燈亮，雙輪 PWM 為零，Timer2 使用規格指定設定。 */
             if (!pwm_is_zero() || PR2 != 199 || T2CON != 0x05 ||
                 PIN_OUT1 || PIN_OUT2 || !PIN_OUT3) {
                 finish(FAIL_IDLE);
             }
             break;
         case 120:
+            /* 開跑指令尚未送成裁判台封包，此時仍應是倒數紅燈。 */
             if (!pwm_is_zero() || !PIN_OUT1 || PIN_OUT2 || PIN_OUT3) {
                 finish(FAIL_COUNTDOWN);
             }
@@ -89,23 +97,26 @@ void game_task(void)
             }
             break;
         case 639:
+            /* 最後一筆手把封包後 299 ms，應仍在驅動。 */
             if (pwm_is_zero()) {
                 finish(FAIL_TIMEOUT);
             }
             break;
         case 640:
+            /* 最後一筆手把封包後滿 300 ms，應立刻將 PWM 歸零。 */
             if (!pwm_is_zero()) {
                 finish(FAIL_TIMEOUT);
             }
             break;
         case 650:
+            /* 斷線白燈的亮燈區段，RGB 三個輸出都應為 1。 */
             finish(PIN_OUT1 && PIN_OUT2 && PIN_OUT3 ? SIM_PASS : FAIL_LINK_LED);
             break;
     }
     ++sim_ms;
 }
 
-/* 模擬器測試固定不觸發 RFID、道具和效果。 */
+/* 下方替身提供 S3 所需的 RFID、S4 介面。場景固定回報沒有卡片、道具和效果。 */
 void rfid_init(void) {}
 zone_t rfid_poll(void) { return ZONE_NONE; }
 void game_reset(void) {}
@@ -116,6 +127,8 @@ void game_on_attack(uint8_t seq, uint8_t item) { (void)seq; (void)item; }
 item_t game_item(void) { return ITEM_NONE; }
 uint8_t game_fx_flags(void) { return 0; }
 uint8_t game_new_item_event(void) { return 0; }
+
+/* S4 正式介面會透過指標修正油門、轉向和上限。這個場景保留傳入的三個值。 */
 void effects_apply(int8_t *throttle, int8_t *steer, uint8_t *cap)
 {
     (void)throttle;
