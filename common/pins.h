@@ -1,6 +1,6 @@
 /* common/pins.h  腳位的唯一正本（P1）
  * 負責人：A（S1）。改腳位要走 P2 流程，並同步更新手冊「標準接頭」與 J 接頭說明。
- * 用法：寫輸出用 PIN_xxx（LAT），讀輸入用 PIN_xxx（PORT），方向在 system_init() 依節點設定。
+ * 用法：寫輸出用 PIN_xxx（LAT），讀輸入用 PIN_xxx（PORT），方向在 system_init() 統一設定（五個節點相同）。
  */
 #ifndef PINS_H
 #define PINS_H
@@ -34,8 +34,8 @@
 #define PIN_IN1             PORTBbits.RB1       /* J4-6，INT1 */
 #define PIN_IN2             PORTBbits.RB2       /* J4-7，INT2 */
 #define PIN_IN3             PORTBbits.RB3       /* J4-8 */
-#define ADC_CH_AN0          0                   /* J4-3：手把搖桿 Y（油門） */
-#define ADC_CH_AN1          1                   /* J4-4：手把搖桿 X（轉向） */
+#define ADC_CH_AN0          0                   /* J4-3：手把搖桿 VRx（軸向對應由 input.c 決定） */
+#define ADC_CH_AN1          1                   /* J4-4：手把搖桿 VRy */
 #define ADC_CH_AN2          2                   /* J4-5：車的電池分壓 */
 
 /* ---- J5：輸出 ---- */
