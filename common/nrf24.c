@@ -1,25 +1,10 @@
 /* common/nrf24.c  nRF24L01+ 驅動（負責人：A，S2）
- * 全部函式只能在主迴圈呼叫；暫存器設定值、位址取自 protocol.h，腳位取自 pins.h。
+ * 全部函式只能在主迴圈呼叫；頻道、位址取自 protocol.h，暫存器位址與設定值取自 nrf24.h，腳位取自 pins.h。
  */
 #include "nrf24.h"
 #include "system.h"
 #include "protocol.h"
 #include "pins.h"
-
-#define REG_CONFIG          0x00
-#define REG_EN_AA           0x01
-#define REG_EN_RXADDR       0x02
-#define REG_SETUP_AW        0x03
-#define REG_SETUP_RETR      0x04
-#define REG_RF_CH           0x05
-#define REG_RF_SETUP        0x06
-#define REG_STATUS          0x07
-#define REG_RX_ADDR_P0      0x0A
-#define REG_RX_ADDR_P1      0x0B
-#define REG_RX_ADDR_P2      0x0C
-#define REG_TX_ADDR         0x10
-#define REG_DYNPD           0x1C
-#define REG_FEATURE         0x1D
 
 #define CMD_R_REGISTER      0x00
 #define CMD_W_REGISTER      0x20
@@ -110,20 +95,20 @@ static void init_common(uint8_t channel)
     PIN_NRF_CE = 0;
     PIN_NRF_CSN = 1;
     __delay_ms(NRF_POWERUP_MS);
-    nrf_write_reg(REG_EN_AA, NRF_EN_AA);
-    nrf_write_reg(REG_SETUP_AW, NRF_SETUP_AW);
-    nrf_write_reg(REG_SETUP_RETR, NRF_SETUP_RETR);
-    nrf_write_reg(REG_RF_CH, channel);
-    nrf_write_reg(REG_RF_SETUP, NRF_RF_SETUP);
-    nrf_write_reg(REG_FEATURE, NRF_FEATURE);    /* 要比 DYNPD 先設 */
+    nrf_write_reg(NRF_REG_EN_AA, NRF_EN_AA);
+    nrf_write_reg(NRF_REG_SETUP_AW, NRF_SETUP_AW);
+    nrf_write_reg(NRF_REG_SETUP_RETR, NRF_SETUP_RETR);
+    nrf_write_reg(NRF_REG_RF_CH, channel);
+    nrf_write_reg(NRF_REG_RF_SETUP, NRF_RF_SETUP);
+    nrf_write_reg(NRF_REG_FEATURE, NRF_FEATURE);    /* 要比 DYNPD 先設 */
 }
 
 static void init_finish(uint8_t config)
 {
     cmd(CMD_FLUSH_TX);
     cmd(CMD_FLUSH_RX);
-    nrf_write_reg(REG_STATUS, ST_CLEAR_ALL);
-    nrf_write_reg(REG_CONFIG, config);          /* 最後才 PWR_UP */
+    nrf_write_reg(NRF_REG_STATUS, ST_CLEAR_ALL);
+    nrf_write_reg(NRF_REG_CONFIG, config);          /* 最後才 PWR_UP */
     __delay_ms(NRF_PWRUP_MS);
     g_nrf_irq = 0;
 }
@@ -131,10 +116,10 @@ static void init_finish(uint8_t config)
 void nrf_init_ptx(uint8_t channel, const uint8_t *addr5)
 {
     init_common(channel);
-    write_buf(CMD_W_REGISTER | REG_RX_ADDR_P0, addr5, RF_ADDR_LEN);
-    write_buf(CMD_W_REGISTER | REG_TX_ADDR, addr5, RF_ADDR_LEN);
-    nrf_write_reg(REG_EN_RXADDR, NRF_EN_RXADDR_PTX);
-    nrf_write_reg(REG_DYNPD, NRF_DYNPD_PTX);
+    write_buf(CMD_W_REGISTER | NRF_REG_RX_ADDR_P0, addr5, RF_ADDR_LEN);
+    write_buf(CMD_W_REGISTER | NRF_REG_TX_ADDR, addr5, RF_ADDR_LEN);
+    nrf_write_reg(NRF_REG_EN_RXADDR, NRF_EN_RXADDR_PTX);
+    nrf_write_reg(NRF_REG_DYNPD, NRF_DYNPD_PTX);
     init_finish(NRF_CFG_PTX);
 }
 
@@ -144,10 +129,10 @@ void nrf_init_prx(uint8_t channel)
     uint8_t addr_ref[RF_ADDR_LEN] = RF_ADDR_REF_INIT;
 
     init_common(channel);
-    write_buf(CMD_W_REGISTER | REG_RX_ADDR_P1, addr_ctrl, RF_ADDR_LEN);
-    nrf_write_reg(REG_RX_ADDR_P2, addr_ref[0]);     /* pipe 2 只有最低 byte 不同 */
-    nrf_write_reg(REG_EN_RXADDR, NRF_EN_RXADDR_PRX);
-    nrf_write_reg(REG_DYNPD, NRF_DYNPD_PRX);
+    write_buf(CMD_W_REGISTER | NRF_REG_RX_ADDR_P1, addr_ctrl, RF_ADDR_LEN);
+    nrf_write_reg(NRF_REG_RX_ADDR_P2, addr_ref[0]);     /* pipe 2 只有最低 byte 不同 */
+    nrf_write_reg(NRF_REG_EN_RXADDR, NRF_EN_RXADDR_PRX);
+    nrf_write_reg(NRF_REG_DYNPD, NRF_DYNPD_PRX);
     s_ack_len[0] = 0;
     s_ack_len[1] = 0;
     init_finish(NRF_CFG_PRX);
@@ -159,7 +144,7 @@ void nrf_set_channel(uint8_t channel)
     uint8_t ce = PIN_NRF_CE;
 
     PIN_NRF_CE = 0;                     /* 換頻道前 CE 要是低電位 */
-    nrf_write_reg(REG_RF_CH, channel);
+    nrf_write_reg(NRF_REG_RF_CH, channel);
     PIN_NRF_CE = (ce != 0);
 }
 
@@ -209,7 +194,7 @@ uint8_t nrf_send(const void *pkt, uint8_t len, void *ack, uint8_t *ack_len)
         cmd(CMD_FLUSH_RX);
     }
 
-    nrf_write_reg(REG_STATUS, ST_CLEAR_ALL);
+    nrf_write_reg(NRF_REG_STATUS, ST_CLEAR_ALL);
     if (res != NRF_OK) {
         cmd(CMD_FLUSH_TX);
     }
@@ -263,7 +248,7 @@ void nrf_set_ack(uint8_t pipe, const void *pkt, uint8_t len)
 void nrf_clear_irq(void)
 {
     g_nrf_irq = 0;                      /* 先清旗標再清 STATUS，新事件才不會被吃掉 */
-    nrf_write_reg(REG_STATUS, ST_CLEAR_ALL);
+    nrf_write_reg(NRF_REG_STATUS, ST_CLEAR_ALL);
     if (!rx_empty(status())) {
         g_nrf_irq = 1;                  /* FIFO 還有封包，IRQ 腳不會再有新的下降緣 */
     }

@@ -20,20 +20,6 @@
 #define RF_ADDR_REF_INIT     { 0xC2, 0x4B, 0x41, 0x52, 0x54 }
 #define RF_PIPE_CTRL         1
 #define RF_PIPE_REF          2
-#define RF_CH_MAX            125     /* nRF24L01+ 的頻道上限 */
-
-/* nRF24L01+ 暫存器設定：PTX 與 PRX 只要有一項不同就收不到 */
-#define NRF_CFG_PTX          0x0E    /* CONFIG：開機、CRC 2 bytes、發送 */
-#define NRF_CFG_PRX          0x0F    /* CONFIG：同上再加接收 */
-#define NRF_EN_AA            0x3F
-#define NRF_EN_RXADDR_PTX    0x01    /* pipe 0 收 ACK */
-#define NRF_EN_RXADDR_PRX    0x06    /* pipe 1、2 */
-#define NRF_SETUP_AW         0x03    /* 5 bytes 位址 */
-#define NRF_SETUP_RETR       0x23    /* 間隔 750 µs、重送 3 次 */
-#define NRF_RF_SETUP         0x06    /* 1 Mbps、0 dBm */
-#define NRF_DYNPD_PTX        0x01
-#define NRF_DYNPD_PRX        0x06
-#define NRF_FEATURE          0x06    /* 動態長度、ACK payload */
 
 #define CTRL_TX_PERIOD_MS    20
 #define REF_POLL_PERIOD_MS   25

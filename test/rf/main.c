@@ -2,16 +2,13 @@
  * UART 9600 8N1，每行一個指令，按 Enter 執行：
  *   r 寫讀 CONFIG、RF_CH 並比對   s 印 STATUS   t 送 1 包   tN 每 20 ms 送一包、共 N 包
  *   x 接收模式（每秒印累計包數）   cN 改到頻道 N   ? 說明
- * 頻道與位址取自 protocol.h；nRF 暫存器編號是 nRF24L01+ 資料手冊的值，只在這個測試程式用。
+ * 頻道與位址取自 protocol.h；nRF 暫存器位址與設定值取自 nrf24.h（NRF_REG_*、NRF_CFG_*）。
  */
 #include "system.h"
 #include "pins.h"
 #include "protocol.h"
 #include "nrf24.h"
 
-#define REG_CONFIG      0x00
-#define REG_RF_CH       0x05
-#define REG_STATUS      0x07
 
 #define CMD_LEN         8
 #define LED_HALF_MS     500
@@ -73,18 +70,18 @@ static void cmd_regs(void)
     uint8_t probe, got, ok;
 
     probe = (uint8_t)(cfg ^ 0x01u);
-    nrf_write_reg(REG_CONFIG, probe);
-    ok = (nrf_read_reg(REG_CONFIG) == probe);
-    nrf_write_reg(REG_CONFIG, cfg);
-    got = nrf_read_reg(REG_CONFIG);
+    nrf_write_reg(NRF_REG_CONFIG, probe);
+    ok = (nrf_read_reg(NRF_REG_CONFIG) == probe);
+    nrf_write_reg(NRF_REG_CONFIG, cfg);
+    got = nrf_read_reg(NRF_REG_CONFIG);
     ok = (uint8_t)(ok && got == cfg);
     dbg_printf("RF CONFIG W=%02X R=%02X %s\n", (unsigned)cfg, (unsigned)got, ok ? "OK" : "FAIL");
 
     probe = (uint8_t)(channel ^ 0x01u);
-    nrf_write_reg(REG_RF_CH, probe);
-    ok = (nrf_read_reg(REG_RF_CH) == probe);
-    nrf_write_reg(REG_RF_CH, channel);
-    got = nrf_read_reg(REG_RF_CH);
+    nrf_write_reg(NRF_REG_RF_CH, probe);
+    ok = (nrf_read_reg(NRF_REG_RF_CH) == probe);
+    nrf_write_reg(NRF_REG_RF_CH, channel);
+    got = nrf_read_reg(NRF_REG_RF_CH);
     ok = (uint8_t)(ok && got == channel);
     dbg_printf("RF_CH W=%u R=%u %s\n", (unsigned)channel, (unsigned)got, ok ? "OK" : "FAIL");
 }
@@ -135,7 +132,7 @@ static void cmd_channel(uint8_t ch)
 
 static void cmd_help(void)
 {
-    dbg_printf("r regs  s status  t send1  tN burst  x rx  cN channel(0-%d)\n", RF_CH_MAX);
+    dbg_printf("r regs  s status  t send1  tN burst  x rx  cN channel(0-%d)\n", NRF_CH_MAX);
 }
 
 /* 回傳 -1 表示沒有數字或格式不對 */
@@ -164,7 +161,7 @@ static void run_cmd(void)
         cmd_regs();
         break;
     case 's':
-        dbg_printf("STATUS=%02X\n", (unsigned)nrf_read_reg(REG_STATUS));
+        dbg_printf("STATUS=%02X\n", (unsigned)nrf_read_reg(NRF_REG_STATUS));
         break;
     case 't':
         if (line[1] == '\0') {
@@ -181,7 +178,7 @@ static void run_cmd(void)
         dbg_printf("RX MODE CH=%u\n", (unsigned)channel);
         break;
     case 'c':
-        if (n >= 0 && n <= RF_CH_MAX) {
+        if (n >= 0 && n <= NRF_CH_MAX) {
             cmd_channel((uint8_t)n);
         } else {
             cmd_help();
@@ -299,7 +296,7 @@ int main(void)
 
     system_init();
     enter_ptx();
-    ok = (nrf_read_reg(REG_CONFIG) == NRF_CFG_PTX && nrf_read_reg(REG_RF_CH) == channel);
+    ok = (nrf_read_reg(NRF_REG_CONFIG) == NRF_CFG_PTX && nrf_read_reg(NRF_REG_RF_CH) == channel);
     dbg_printf("RF SELFTEST RF=%s CH=%u\n", ok ? "OK" : "FAIL", (unsigned)channel);
     t_led = t_report = millis();
 

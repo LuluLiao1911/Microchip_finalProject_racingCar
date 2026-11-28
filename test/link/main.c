@@ -7,7 +7,6 @@
  *        z 狀態與統計歸零  p 印狀態  cN 改頻道
  * echo 模式的 ACK 是測試專用格式 echo_ack_t，不是協定封包。
  */
-#include <string.h>
 #include "system.h"
 #include "pins.h"
 #include "protocol.h"
@@ -39,8 +38,6 @@
 #define BOOT_CH RF_CH_CAR1
 #endif
 
-#define REG_CONFIG      0x00
-#define REG_RF_CH       0x05
 
 #define CMD_LEN         8
 #define LED_HALF_MS     500
@@ -236,7 +233,7 @@ static void cmd_channel(uint8_t ch)
 
 static void cmd_help(void)
 {
-    dbg_printf("g/gN burst  v acks  q stop  cN channel(0-%d)\n", RF_CH_MAX);
+    dbg_printf("g/gN burst  v acks  q stop  cN channel(0-%d)\n", NRF_CH_MAX);
 }
 
 static void run_cmd(void)
@@ -262,7 +259,7 @@ static void run_cmd(void)
         print_stats("STOP");
         break;
     case 'c':
-        if (n >= 0 && n <= RF_CH_MAX) {
+        if (n >= 0 && n <= NRF_CH_MAX) {
             cmd_channel((uint8_t)n);
         } else {
             cmd_help();
@@ -299,6 +296,19 @@ static uint8_t last_seq[2];
 static uint8_t last_presses, presses_valid;
 static int8_t last_thr, last_steer;
 static ref_cmd_t last_ref;
+
+static uint8_t same_bytes(const void *a, const void *b, uint8_t n)
+{
+    const uint8_t *p = (const uint8_t *)a;
+    const uint8_t *q = (const uint8_t *)b;
+
+    while (n--) {
+        if (*p++ != *q++) {
+            return 0;
+        }
+    }
+    return 1;
+}
 static uint8_t ref_valid;
 static uint8_t f_item, f_fx, f_lap, f_state, f_attacks, f_last_attack, f_race_id;
 
@@ -387,7 +397,7 @@ static void on_ref(const uint8_t *b, uint8_t len)
             car_reset();
             f_race_id = p->race_id;
         }
-        if (!ref_valid || memcmp(&last_ref, p, sizeof last_ref) != 0) {
+        if (!ref_valid || !same_bytes(&last_ref, p, (uint8_t)sizeof last_ref)) {
             dbg_printf("REF id=%u state=%u cd=%u aseq=%u aitem=%u\n",
                        (unsigned)p->race_id, (unsigned)p->race_state, (unsigned)p->countdown,
                        (unsigned)p->attack_seq, (unsigned)p->attack_item);
@@ -471,7 +481,7 @@ static void run_cmd(void)
         print_state();
         break;
     case 'c':
-        if (n >= 0 && n <= RF_CH_MAX) {
+        if (n >= 0 && n <= NRF_CH_MAX) {
             cmd_channel((uint8_t)n);
         } else {
             cmd_help();
@@ -533,7 +543,7 @@ int main(void)
 
     system_init();
     role_init();
-    ok = (nrf_read_reg(REG_CONFIG) == role_cfg() && nrf_read_reg(REG_RF_CH) == channel);
+    ok = (nrf_read_reg(NRF_REG_CONFIG) == role_cfg() && nrf_read_reg(NRF_REG_RF_CH) == channel);
     dbg_printf("%s LINKTEST RF=%s CH=%u\n", NODE_NAME, ok ? "OK" : "FAIL", (unsigned)channel);
     t_led = t_report = millis();
 
