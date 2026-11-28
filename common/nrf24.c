@@ -1,5 +1,5 @@
 /* common/nrf24.c  nRF24L01+ 驅動（負責人：A，S2）
- * 全部函式只能在主迴圈呼叫；暫存器值照手冊 S2 第 5 節，位址、腳位照協定檔。
+ * 全部函式只能在主迴圈呼叫；暫存器設定值、位址取自 protocol.h，腳位取自 pins.h。
  */
 #include "nrf24.h"
 #include "system.h"
@@ -37,18 +37,6 @@
 #define ST_MAX_RT           0x10
 #define ST_TX_DS            0x20
 #define ST_CLEAR_ALL        0x70        /* RX_DR、TX_DS、MAX_RT */
-
-#define CFG_PTX             0x0E
-#define CFG_PRX             0x0F
-#define VAL_EN_AA           0x3F
-#define VAL_SETUP_AW        0x03
-#define VAL_SETUP_RETR      0x23
-#define VAL_RF_SETUP        0x06
-#define VAL_FEATURE         0x06
-#define VAL_EN_RXADDR_PTX   0x01
-#define VAL_EN_RXADDR_PRX   0x06
-#define VAL_DYNPD_PTX       0x01
-#define VAL_DYNPD_PRX       0x06
 
 #define NRF_MAX_PAYLOAD     32
 #define NRF_RX_DEPTH        3
@@ -122,12 +110,12 @@ static void init_common(uint8_t channel)
     PIN_NRF_CE = 0;
     PIN_NRF_CSN = 1;
     __delay_ms(NRF_POWERUP_MS);
-    nrf_write_reg(REG_EN_AA, VAL_EN_AA);
-    nrf_write_reg(REG_SETUP_AW, VAL_SETUP_AW);
-    nrf_write_reg(REG_SETUP_RETR, VAL_SETUP_RETR);
+    nrf_write_reg(REG_EN_AA, NRF_EN_AA);
+    nrf_write_reg(REG_SETUP_AW, NRF_SETUP_AW);
+    nrf_write_reg(REG_SETUP_RETR, NRF_SETUP_RETR);
     nrf_write_reg(REG_RF_CH, channel);
-    nrf_write_reg(REG_RF_SETUP, VAL_RF_SETUP);
-    nrf_write_reg(REG_FEATURE, VAL_FEATURE);    /* 要比 DYNPD 先設 */
+    nrf_write_reg(REG_RF_SETUP, NRF_RF_SETUP);
+    nrf_write_reg(REG_FEATURE, NRF_FEATURE);    /* 要比 DYNPD 先設 */
 }
 
 static void init_finish(uint8_t config)
@@ -145,9 +133,9 @@ void nrf_init_ptx(uint8_t channel, const uint8_t *addr5)
     init_common(channel);
     write_buf(CMD_W_REGISTER | REG_RX_ADDR_P0, addr5, RF_ADDR_LEN);
     write_buf(CMD_W_REGISTER | REG_TX_ADDR, addr5, RF_ADDR_LEN);
-    nrf_write_reg(REG_EN_RXADDR, VAL_EN_RXADDR_PTX);
-    nrf_write_reg(REG_DYNPD, VAL_DYNPD_PTX);
-    init_finish(CFG_PTX);
+    nrf_write_reg(REG_EN_RXADDR, NRF_EN_RXADDR_PTX);
+    nrf_write_reg(REG_DYNPD, NRF_DYNPD_PTX);
+    init_finish(NRF_CFG_PTX);
 }
 
 void nrf_init_prx(uint8_t channel)
@@ -158,11 +146,11 @@ void nrf_init_prx(uint8_t channel)
     init_common(channel);
     write_buf(CMD_W_REGISTER | REG_RX_ADDR_P1, addr_ctrl, RF_ADDR_LEN);
     nrf_write_reg(REG_RX_ADDR_P2, addr_ref[0]);     /* pipe 2 只有最低 byte 不同 */
-    nrf_write_reg(REG_EN_RXADDR, VAL_EN_RXADDR_PRX);
-    nrf_write_reg(REG_DYNPD, VAL_DYNPD_PRX);
+    nrf_write_reg(REG_EN_RXADDR, NRF_EN_RXADDR_PRX);
+    nrf_write_reg(REG_DYNPD, NRF_DYNPD_PRX);
     s_ack_len[0] = 0;
     s_ack_len[1] = 0;
-    init_finish(CFG_PRX);
+    init_finish(NRF_CFG_PRX);
     PIN_NRF_CE = 1;
 }
 
