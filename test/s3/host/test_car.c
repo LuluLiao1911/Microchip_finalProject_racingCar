@@ -5,6 +5,9 @@
 #include <string.h>
 
 #include "../../../common/pins.h" /* 所有測試的腳位名稱沿用正式映射 */
+#include "../../../car/game.h"
+#include "../../../car/effects.h"
+#include "../../../car/rfid.h"
 /* 將韌體的 main 改名後納入本檔，測試自己的 main 可逐圈呼叫 car_task。 */
 #define main pic_main
 #include "../../../car/main.c"
@@ -103,7 +106,6 @@ void effects_apply(int8_t *throttle, int8_t *steer, uint8_t *cap)
     (void)steer;
 }
 
-#if !UART_STUB
 /* 模擬 nRF 的單格接收佇列。每條 pipe 各有最新 ACK 與寫入次數。 */
 static uint8_t rx_pipe, rx_len, rx_bytes[NRF_MAX_PAYLOAD], rx_ready, rf_channel;
 static unsigned ctrl_acks, ref_acks;
@@ -115,7 +117,10 @@ void nrf_init_prx(uint8_t channel) { rf_channel = channel; } /* 保存指定的�
 /* 開機自檢讀取 RF_CH 時，回傳 nrf_init_prx 收到的頻道。 */
 uint8_t nrf_read_reg(uint8_t reg)
 {
-    assert(reg == NRF_RF_CH_REGISTER);
+    if (reg == NRF_REG_CONFIG) {
+        return NRF_CFG_PRX;
+    }
+    assert(reg == NRF_REG_RF_CH);
     return rf_channel;
 }
 /* 回傳佇列是否有資料。有資料時，經 pipe 指標交回來源編號。 */
@@ -160,7 +165,6 @@ static void radio_packet(uint8_t pipe, const void *pkt, uint8_t len)
     car_task();
     assert(!rx_ready && !g_nrf_irq);
 }
-#endif
 
 /* 暫存器的高 8 位乘 4，再加低 2 位，回傳每輪寫入的 PWM 計數。 */
 static uint16_t left_pwm(void) { return (4u * CCPR1L) + CCP1CONbits.DC1B; }
@@ -193,10 +197,8 @@ static void fixture(uint32_t start_ms)
     next_zone = last_zone = ZONE_NONE;
     resets = starts = item_buttons = zone_events = rfid_reads = 0;
     attack_seq = attack_item = fx_flags = held_item = new_item = 0;
-#if !UART_STUB
     g_nrf_irq = rx_ready = 0;
     ctrl_acks = ref_acks = 0;
-#endif
 }
 
 /* H5。輸入油門、方向與時間，檢查兩輪的 PWM 計數和方向腳。 */
@@ -298,83 +300,7 @@ static void test_battery_and_fx(void)
     puts("PASS H4 ADC conversion / rolling 8 samples; H6 4 Hz / 8 Hz / 3 beeps");
 }
 
-#if UART_STUB
-/* ch 是一個模擬 UART 指令，放入後跑一圈，送包間隔由韌體控制。 */
-static void key(int16_t ch)
-{
-    uart_key = ch;
-    car_task();
-}
-
-/* S3 的 UART 路徑，檢查開跑條件、鍵盤指令和斷線邊界。 */
-static void test_s3(void)
-{
-    fixture(UINT32_MAX - 200u);
-    car_init();
-    car_task();
-    key('w');
-    advance(100, car_task);
-    /* 快速試車收到手把資料可先起動。一般模式要等裁判台發出開跑。 */
-#if FREE_DRIVE
-    assert(starts == 1 && left_pwm() && right_pwm());
-#else
-    assert(starts == 0 && !left_pwm() && rgb() == COLOR_BLUE);
-    key('1');
-    advance(60, car_task);
-    assert(!left_pwm() && rgb() == COLOR_RED);
-    key('2');
-    advance(100, car_task);
-    assert(starts == 1 && left_pwm() && right_pwm() && rgb() == COLOR_OFF);
-#endif
-    /* 道具按鍵維持同一計數重送時，S4 只收到一筆事件。 */
-    key('i');
-    advance(80, car_task);
-    assert(item_buttons == 1);
-
-    key('q');
-    /* 從最後一筆手把資料起算。剩 1 ms 時應仍有 PWM，逾時那一圈則歸零。 */
-    uint32_t timeout = CAR_CTRL_TIMEOUT_MS - (uint32_t)(now_ms - car.last_ctrl_ms);
-    assert(timeout > 0 && timeout <= CAR_CTRL_TIMEOUT_MS);
-    advance(timeout - 1u, car_task);
-    assert(left_pwm() && right_pwm());
-    advance(1, car_task);
-    assert(!left_pwm() && !right_pwm());
-    advance(20, car_task);
-    assert(rgb() == COLOR_WHITE && !PIN_OUT4);
-
-    /* 恢復送包後，依序驗證左轉、右轉、後退、搖桿歸零。 */
-    key('a');
-    advance(80, car_task);
-    assert(PIN_AIN2 && PIN_BIN1);
-    key('d');
-    advance(370, car_task);
-    assert(PIN_AIN1 && PIN_BIN2);
-    key('s');
-    advance(370, car_task);
-    assert(PIN_AIN2 && PIN_BIN2);
-    key(' ');
-    advance(370, car_task);
-    assert(!left_pwm() && !right_pwm());
-
-    /* 新場次重置遊戲，兩次攻擊的序號持續遞增。 */
-    key('n');
-    advance(60, car_task);
-    assert(resets == 2 && starts == 2 && car.race_id == 1);
-    key('b');
-    advance(60, car_task);
-    assert(attack_seq == 1 && attack_item == ITEM_BANANA);
-    key('c');
-    advance(60, car_task);
-    assert(attack_seq == 2 && attack_item == ITEM_CHAOS);
-    /* 攻擊序號的 0 保留給「無攻擊」，模擬裁判台從 255 回到 1 並轉送給 S4。 */
-    uart_ref.attack_seq = UINT8_MAX;
-    key('b');
-    advance(60, car_task);
-    assert(attack_seq == 1 && attack_item == ITEM_BANANA);
-    key('m');
-    puts("PASS S3 UART keys / disconnect at 300 ms / recovery / race and attack events");
-}
-#else
+#if !S3_DRIVE_ONLY
 /* S3 的 nRF 路徑，用模擬封包檢查每台車的頻道、ACK 與兩個逾時門檻。 */
 static void test_s3(void)
 {
@@ -501,6 +427,39 @@ static void test_s3(void)
     radio_packet(RF_PIPE_REF, &ref, sizeof ref);
     assert(resets == resets_before_wrap + 2u && ref_ack.race_id == 0);
     puts("PASS S3 radio / ACKs / malformed packets / race gating / 300 ms and 1000 ms timeouts");
+}
+#else
+/* 對試車組態只注入無線封包，檢查不用 RFID／S4 也能守住開跑與失聯條件。 */
+static void test_s3(void)
+{
+    fixture(0);
+    car_init();
+    assert(ctrl_acks == 1 && ref_acks == 1);
+
+    ref_cmd_t ref = { .type = PKT_REF_CMD, .race_id = 1, .race_state = RACE_COUNTDOWN };
+    ctrl_pkt_t ctrl = { .type = PKT_CTRL, .throttle = 100 };
+    radio_packet(RF_PIPE_REF, &ref, sizeof ref);
+    radio_packet(RF_PIPE_CTRL, &ctrl, sizeof ctrl);
+    advance(100, car_task);
+#if FREE_DRIVE
+    assert(left_pwm() && right_pwm());
+#else
+    assert(!left_pwm() && !right_pwm() && rgb() == COLOR_RED);
+#endif
+
+    ref.race_state = RACE_RUNNING;
+    radio_packet(RF_PIPE_REF, &ref, sizeof ref);
+    radio_packet(RF_PIPE_CTRL, &ctrl, sizeof ctrl);
+    advance(CAR_CTRL_TIMEOUT_MS - 1u, car_task);
+    assert(left_pwm() && right_pwm());
+    advance(1, car_task);
+    assert(!left_pwm() && !right_pwm());
+    advance(RFID_POLL_MS, car_task);
+    assert(rgb() == COLOR_WHITE);
+    assert(rfid_reads == 0 && resets == 0 && starts == 0);
+    uart_key = 'm';
+    car_task();
+    puts("PASS S3 drive-only radio / start gate / disconnect");
 }
 #endif
 

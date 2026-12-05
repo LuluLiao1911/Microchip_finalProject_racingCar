@@ -13,10 +13,10 @@ if (-not $gcc) {
 
 # 每組的 Defines 會成為 GCC 的 -D 巨集。Label 顯示在終端機及錯誤訊息。
 $configurations = @(
-    @{ Label = 'Car 1 / UART';              Defines = @('-DNODE_ID=1', '-DUART_STUB=1') }
-    @{ Label = 'Car 2 / UART / FREE_DRIVE'; Defines = @('-DNODE_ID=2', '-DUART_STUB=1', '-DFREE_DRIVE=1') }
-    @{ Label = 'Car 1 / nRF';               Defines = @('-DNODE_ID=1') }
-    @{ Label = 'Car 2 / nRF';               Defines = @('-DNODE_ID=2') }
+    @{ Label = 'Car 1 / nRF';                  Defines = @('-DNODE_ID=1') }
+    @{ Label = 'Car 2 / nRF';                  Defines = @('-DNODE_ID=2') }
+    @{ Label = 'Car 1 / drive only';           Defines = @('-DNODE_ID=1', '-DS3_DRIVE_ONLY=1') }
+    @{ Label = 'Car 2 / drive only / free';    Defines = @('-DNODE_ID=2', '-DS3_DRIVE_ONLY=1', '-DFREE_DRIVE=1') }
 )
 
 # 每次使用獨立暫存目錄。以腳本所在位置反推 repo 根目錄，讓相對路徑可用。

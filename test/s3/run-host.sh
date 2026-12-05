@@ -15,8 +15,8 @@ build_and_run() {
     "$build_dir/test_car"
 }
 
-# 依序測一般 UART、UART 快速試車、車 1 無線與車 2 無線。
-build_and_run -DNODE_ID=1 -DUART_STUB=1
-build_and_run -DNODE_ID=2 -DUART_STUB=1 -DFREE_DRIVE=1
+# 依序測兩台車的正式組態、一般試車與免裁判台試車。
 build_and_run -DNODE_ID=1
 build_and_run -DNODE_ID=2
+build_and_run -DNODE_ID=1 -DS3_DRIVE_ONLY=1
+build_and_run -DNODE_ID=2 -DS3_DRIVE_ONLY=1 -DFREE_DRIVE=1
