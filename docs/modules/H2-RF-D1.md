@@ -14,8 +14,8 @@
 
 | # | 操作與通過條件 | 實測值 | 結果／日期 | 照片／終端截圖 |
 |---|---|---|---|---|
-| 1 | H1 經 J2 供電，量 AMS1117 的 OUT 對 GND，須為 3.25～3.35 V | OUT＝＿＿ V | 待測 | — |
-| 2 | 量電平轉換板的 LV、HV 對 GND。LV 須為 3.25～3.35 V，HV 須為 4.75～5.25 V | LV＝＿＿ V，HV＝＿＿ V | 待測 | — |
+| 1 | H1 經 J2 供電，量 AMS1117 的 OUT 對 GND，須為 3.25～3.35 V | OUT＝3.32 V | 通過 (12/6) | — |
+| 2 | 量電平轉換板的 LV、HV 對 GND。LV 須為 3.25～3.35 V，HV 須為 4.75～5.25 V | LV＝3.32 V，HV＝4.91 V | 通過 (12/6) | — |
 | 3 | 接上 nRF，每次重新開機後送 `r`，共 10 次。每次都應顯示 `RF CONFIG W=0E R=0E OK`、`RF_CH W=76 R=76 OK` | 兩行皆 OK：10／10 次 | 通過 (12/6) | ![重新開機後 CONFIG 與 RF_CH 讀寫結果](images/H2-RF-D1/03-register-readback.png) |
 | 4 | 剛開機、尚未發送封包時送 `s`，應顯示 `STATUS=0E` | STATUS＝0E | 通過 (12/6) | ![開機後的 STATUS 讀值](images/H2-RF-D1/04-startup-status.png) |
 | 5 | 同頻道無接收端時送 `t`，預期約 3 ms 後出現 `IRQ LOW MAX_RT`，確認 RB4 偵測到 IRQ | 完整回報：`IRQ LOW MAX_RT 5 ms` | 通過 (12/6) | ![無接收端時的 IRQ 與 MAX_RT 回報](images/H2-RF-D1/05-irq-max-rt.png) |
