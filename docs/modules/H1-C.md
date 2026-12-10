@@ -39,17 +39,6 @@
 | J5 | ✓ 3 OUT1、✓ 4 OUT2、✓ 5 OUT3、✓ 6 OUT4 |  |
 | J6 | ✓ 2 TX、✓ 3 RX |  |
 
-## 異常與複測
-
-| 日期 | 第幾項 | 原始現象／讀值 | 做了哪些調整 | 複測值與判定 |
-|---|---|---|---|---|
-| 2026-12-10 | 燒錄 | MPLAB X 報 `(2103) no device-support files` | XC8 Compiler／Linker 的 Additional options 加 `-mdfp=".../PIC18Fxxxx_DFP/1.8.178/xc8"` | 編譯成功 |
-| 2026-12-10 | 燒錄 | 反覆出現 `Target Device ID (0x0)`、`Verify failed [config mem] 0x300001 expected 0x7 got 0x0`；常在一次失敗後連續失敗 | Program Speed 改 Low；PIC 第 38 腳（RB5／PGM）原本浮接，加一條線 b24 → GND。原因：晶片被抹除後 LVP 預設開啟，PGM 浮接被雜訊拉高會干擾 HVP 進入 | 之後燒錄成功。此下拉線不在手冊零件表 |
-| 2026-12-10 | 燒錄 | `residual VDD voltage detected` | PICkit 供電時 USB–TTL 的 TXD 經 PIC RX 倒灌；改由 TTL 供電、PICkit 不供電 | 可連線 |
-| 2026-12-10 | 2 | LED 不閃；第 7 腳（RA5）上電恆 0 V；第 6 腳（RA4，程式設為輸入）量到恆 5 V | LED＋330 Ω 改接第 8 腳（RE0）並送 `k`，LED 亮 → LED、電阻、GND 正常 | 判斷 RA5 輸出異常（疑似先前誤碰短路造成），待量第 7 腳對 GND 電阻、換 PIC 後複測 |
-| 2026-12-10 | 6 | 三路事件皆 0 | 對照第 4 項，J4-6 掃描也是 0 V | 把 PIC 壓緊並重燒後，J4-6 掃描正常，三路各 ≥ 10 次，通過 |
-| 2026-12-10 | 7 | 在 echo 模式停留後按 Esc，`CORE OK` 連續補印並夾雜亂碼 | 非硬體問題：`test/core` 在 echo 時暫停回報但 `t_report` 未更新，離開後每圈補印，超出 64 byte 傳送緩衝被丟字 | 回音本身正常 |
-
 ## 整合交接
 
 - H1 單板通過 6／7 項（1、3、4、5、6、7）；2 待換 PIC 複測。
