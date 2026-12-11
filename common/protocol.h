@@ -1,11 +1,11 @@
-/* common/protocol.h  PIC Kart 通訊協定 v1 —— 所有欄位都是 1 byte
+/* common/protocol.h  PIC Kart 通訊協定 v2 —— 所有欄位都是 1 byte
  * 負責人：A。修改必須走 P2 流程（Issue → PR → 相關人同意 → PROTO_VERSION +1 → 全部節點重燒）。
  */
 #ifndef PROTOCOL_H
 #define PROTOCOL_H
 #include <stdint.h>
 
-#define PROTO_VERSION        1
+#define PROTO_VERSION        2
 
 #define NODE_CAR1            1
 #define NODE_CAR2            2
@@ -34,6 +34,7 @@
 
 #define RACE_LAPS            3
 #define LAP_MIN_MS           5000
+#define CHECKPOINT_COUNT     4       /* 一圈要依序通過 ZONE_CP1..ZONE_CP4 才能過終點加圈 */
 #define ITEM_COOLDOWN_MS     2000
 #define FX_BOOST_MS          2000    /* 暫定，會議 3 實測後調整 */
 #define FX_SPIN_MS           1000
@@ -44,7 +45,8 @@
 
 typedef enum { ITEM_NONE = 0, ITEM_BOOST = 1, ITEM_BANANA = 2, ITEM_CHAOS = 3 } item_t;
 typedef enum { RACE_IDLE = 0, RACE_COUNTDOWN = 1, RACE_RUNNING = 2, RACE_FINISHED = 3 } race_state_t;
-typedef enum { ZONE_NONE = 0, ZONE_FINISH = 1, ZONE_ITEMBOX = 2 } zone_t;
+typedef enum { ZONE_NONE = 0, ZONE_FINISH = 1, ZONE_ITEMBOX = 2, ZONE_TRAP = 3,
+               ZONE_CP1 = 4, ZONE_CP2 = 5, ZONE_CP3 = 6, ZONE_CP4 = 7 } zone_t;   /* CP 連號：第幾個 = z - ZONE_CP1 */
 
 #define FXF_BOOST            0x01
 #define FXF_SPIN             0x02
