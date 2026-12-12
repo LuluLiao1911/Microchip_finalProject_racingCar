@@ -6,6 +6,7 @@
  * 效果開始／結束時印 FX xxx ON/OFF t=…，ON 的同時印 effects_apply() 對測試輸入的改變。
  * 不需要車，只要 H1 ＋ USB 轉 TTL。
  */
+#include <xc.h>
 #include "system.h"
 #include "pins.h"
 #include "protocol.h"
@@ -13,6 +14,10 @@
 #include "../../car/effects.h"
 
 uint8_t game_next_cp(void);     /* car/game.c 內部函式，只給測試用，不在 game.h 裡 */
+
+/* UART 傳送緩衝只有 64 bytes，滿了會丟字。每次印之前先等上一段送完（ISR 送完會關 TXIE），
+ * 所以每個 say() 要 ≤ 64 字。會阻塞主迴圈幾十 ms，只給這支測試程式用。 */
+#define say(...)        do { while (PIE1bits.TXIE) { } dbg_printf(__VA_ARGS__); } while (0)
 
 #define LED_HALF_MS     500
 #define STATS_ROUNDS    300     /* 手冊 S4 驗證 5 */
@@ -46,11 +51,11 @@ static void print_state(void)
 
     /* NEXT=CP1..CP4 是下一個該過的檢查點；四個都過了印 NEXT=FINISH */
     if (cp >= ZONE_CP1 + CHECKPOINT_COUNT) {
-        dbg_printf("NEXT=FINISH ");
+        say("NEXT=FINISH ");
     } else {
-        dbg_printf("NEXT=CP%u ", (unsigned)(cp - ZONE_CP1 + 1));
+        say("NEXT=CP%u ", (unsigned)(cp - ZONE_CP1 + 1));
     }
-    dbg_printf("LAP=%u ITEM=%s ATTACKS_SENT=%u LAST=%s FX=%02X%s\n",
+    say("LAP=%u ITEM=%s ATTACKS_SENT=%u LAST=%s FX=%02X%s\n",
                (unsigned)game_lap(), item_name((uint8_t)game_item()), (unsigned)game_attacks_sent(),
                item_name(game_last_attack()), (unsigned)game_fx_flags(),
                game_lap() >= RACE_LAPS ? " FINISHED" : "");
@@ -62,7 +67,7 @@ static void print_apply(void)
     uint8_t cap = PWM_CAP_NORMAL;
 
     effects_apply(&t, &s, &cap);
-    dbg_printf("  apply: t %d->%d  s %d->%d  cap %u->%u\n",
+    say("  apply: t %d->%d  s %d->%d  cap %u->%u\n",
                DEMO_THROTTLE, t, DEMO_STEER, s, (unsigned)PWM_CAP_NORMAL, (unsigned)cap);
 }
 
@@ -82,10 +87,10 @@ static void watch_fx(uint32_t now)
         }
         if (f & FX_BIT[i]) {
             fx_t_on[i] = now;
-            dbg_printf("FX %s ON t=%lu\n", FX_NAME[i], (unsigned long)now);
+            say("FX %s ON t=%lu\n", FX_NAME[i], (unsigned long)now);
             print_apply();
         } else {
-            dbg_printf("FX %s OFF t=%lu (%lu ms)\n", FX_NAME[i], (unsigned long)now,
+            say("FX %s OFF t=%lu (%lu ms)\n", FX_NAME[i], (unsigned long)now,
                        (unsigned long)(uint32_t)(now - fx_t_on[i]));
             print_apply();
         }
@@ -108,9 +113,9 @@ static void cmd_zone(zone_t z)
     game_on_zone(z);
     if (z == ZONE_ITEMBOX) {
         if (game_new_item_event()) {
-            dbg_printf("ITEM=%s\n", item_name((uint8_t)game_item()));
+            say("ITEM=%s\n", item_name((uint8_t)game_item()));
         } else {
-            dbg_printf("ITEM=%s (no new item)\n", item_name(before));
+            say("ITEM=%s (no new item)\n", item_name(before));
         }
     } else {
         print_state();
@@ -121,7 +126,7 @@ static void cmd_attack(uint8_t item)
 {
     next_seq();
     attack_item = item;
-    dbg_printf("ATTACK seq=%u item=%s\n", (unsigned)attack_seq, item_name(item));
+    say("ATTACK seq=%u item=%s\n", (unsigned)attack_seq, item_name(item));
     game_on_attack(attack_seq, attack_item);
 }
 
@@ -131,14 +136,14 @@ static void cmd_resend(void)
     uint8_t i;
 
     if (attack_seq == 0) {
-        dbg_printf("send B or C first\n");
+        say("send B or C first\n");
         return;
     }
     game_task();
     for (i = 0; i < RESEND_TIMES; i++) {
         game_on_attack(attack_seq, attack_item);
     }
-    dbg_printf("RESEND seq=%u x%u: %s\n", (unsigned)attack_seq, (unsigned)RESEND_TIMES,
+    say("RESEND seq=%u x%u: %s\n", (unsigned)attack_seq, (unsigned)RESEND_TIMES,
                game_fx_flags() == before ? "no new effect" : "NEW EFFECT (FAIL)");
 }
 
@@ -148,7 +153,7 @@ static void cmd_reset(void)
     attack_seq = 0;
     stats_on = 0;
     stats_quiet = 0;
-    dbg_printf("RESET\n");
+    say("RESET\n");
     print_state();
 }
 
@@ -165,7 +170,7 @@ static void stats_start(void)
     stats_on = 1;
     stats_quiet = 1;
     stats_t = millis() - ITEM_COOLDOWN_MS;
-    dbg_printf("STATS %u rounds, %u ms each (about %u s)\n", (unsigned)STATS_ROUNDS,
+    say("STATS %u rounds, %u ms each (about %u s)\n", (unsigned)STATS_ROUNDS,
                (unsigned)ITEM_COOLDOWN_MS, (unsigned)(STATS_ROUNDS * (ITEM_COOLDOWN_MS / 1000u)));
 }
 
@@ -184,11 +189,11 @@ static void stats_step(uint32_t now)
     stats_round++;
     game_on_item_button();
     if (stats_round % STATS_REPORT == 0 && stats_round != 0) {
-        dbg_printf("  %u/%u\n", (unsigned)stats_round, (unsigned)STATS_ROUNDS);
+        say("  %u/%u\n", (unsigned)stats_round, (unsigned)STATS_ROUNDS);
     }
     if (stats_round >= STATS_ROUNDS) {
         stats_on = 0;
-        dbg_printf("STATS BOOST=%u BANANA=%u CHAOS=%u (each 85-115)\n",
+        say("STATS BOOST=%u BANANA=%u CHAOS=%u (each 85-115)\n",
                    stats_count[ITEM_BOOST], stats_count[ITEM_BANANA], stats_count[ITEM_CHAOS]);
         game_reset();
         game_task();
@@ -199,20 +204,20 @@ static void stats_step(uint32_t now)
 
 static void cmd_help(void)
 {
-    dbg_printf("G start 1-4 CP1-CP4 F finish X trap I itembox U use B banana C chaos\n"
-               "S resend R reset T stats P state\n");
+    say("G start  1-4 CP1-CP4  F finish  X trap  I itembox  U use\n");
+    say("B banana  C chaos  S resend  R reset  T stats  P state\n");
 }
 
 static void run_key(char c)
 {
     if (stats_on && c != 'R' && c != 'r') {
-        dbg_printf("stats running, R to stop\n");
+        say("stats running, R to stop\n");
         return;
     }
     switch (c) {
     case 'G': case 'g':
         game_on_race_start();
-        dbg_printf("RACE START t=%lu\n", (unsigned long)millis());
+        say("RACE START t=%lu\n", (unsigned long)millis());
         break;
     case '1': case '2': case '3': case '4':
         cmd_zone((zone_t)(ZONE_CP1 + (c - '1')));
@@ -268,9 +273,10 @@ int main(void)
 
     system_init();
     game_reset();
-    dbg_printf("GAME TEST NODE=%u LAP_MIN=%u COOLDOWN=%u BOOST=%u SPIN=%u CHAOS=%u\n",
-               (unsigned)NODE_ID, (unsigned)LAP_MIN_MS, (unsigned)ITEM_COOLDOWN_MS,
-               (unsigned)FX_BOOST_MS, (unsigned)FX_SPIN_MS, (unsigned)FX_CHAOS_MS);
+    say("GAME TEST NODE=%u LAP_MIN=%u COOLDOWN=%u\n",
+        (unsigned)NODE_ID, (unsigned)LAP_MIN_MS, (unsigned)ITEM_COOLDOWN_MS);
+    say("BOOST=%u SPIN=%u CHAOS=%u\n",
+        (unsigned)FX_BOOST_MS, (unsigned)FX_SPIN_MS, (unsigned)FX_CHAOS_MS);
     cmd_help();
     t_led = millis();
 
