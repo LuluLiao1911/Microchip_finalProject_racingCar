@@ -119,7 +119,7 @@ uint8_t game_lap(void)
 }
 
 /* 下一個該過的檢查點（ZONE_CP1..ZONE_CP4，四個都過了是 ZONE_CP4 + 1）。
- * 只給 test/game 印狀態用，不在 game.h 裡（不是公開 API）。 */
+ * 只給 test/game 和 car/main.c 印狀態用，不在 game.h 裡（不是公開 API）。 */
 uint8_t game_next_cp(void)
 {
     return g_next_cp;
