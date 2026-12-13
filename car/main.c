@@ -85,9 +85,24 @@ int main(void)
             if (lost) dbg_printf("CTRL LOST dt=%lu ms\n", (unsigned long)(now-last_ctrl));
         }
         driving = enable;
-        uint8_t color = lost ? COLOR_WHITE : state == RACE_COUNTDOWN ? COLOR_RED :
-                        state == RACE_IDLE ? COLOR_BLUE : COLOR_OFF;
-        uint8_t rate = lost ? 8u : 0u;
+        uint8_t color;
+        uint8_t rate = 0;
+
+        if (lost) {
+            color = COLOR_WHITE;
+            rate = 4;
+        }
+        else if (state == RACE_COUNTDOWN) {
+            color = COLOR_RED;
+        }
+        else if (state == RACE_RUNNING) {
+            color = COLOR_OFF;
+        }
+        else {
+            // RACE_IDLE 或 RACE_FINISHED
+            color = COLOR_BLUE;
+        }
+
         if (color != old_color || rate != old_rate) {
             fx_show(color, rate);
             old_color = color;
