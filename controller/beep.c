@@ -46,8 +46,11 @@ void beep_on_status(const car_status_t *s)
         return;
     }
 
-    /* Rebase on the first healthy status after startup or a link gap. */
-    if (have_status && (uint32_t)(now - last_status) < CTRL_LINK_TIMEOUT_MS) {
+    if ((uint32_t)(now - last_status) >= CTRL_LINK_TIMEOUT_MS) {
+        have_status = 0;
+    }
+    /* The first ACK after a gap was queued before it, so rebase on the first two. */
+    if (have_status >= 2) {
         uint8_t started = (uint8_t)(s->fx_flags & (uint8_t)~old_fx);
         if (s->item != ITEM_NONE && s->item != old_item) {
             beep_start(BEEPS_ITEM);
@@ -57,7 +60,9 @@ void beep_on_status(const car_status_t *s)
         if (started & FXF_CHAOS) beep_start(BEEPS_HIT);
     }
     last_status = now;
-    have_status = 1;
+    if (have_status < 2) {
+        have_status++;
+    }
     old_item = s->item;
     old_fx = s->fx_flags;
 }
