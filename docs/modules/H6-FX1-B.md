@@ -8,8 +8,8 @@
 | 欄位 | 本次使用 |
 |---|---|
 | 受測板 | 車 1 的 H6 FX-1 |
-| 核心板、`NODE_ID` | 待填 |
-| 供電來源 | 待填 |
+| 核心板、`NODE_ID` | 1 |
+| 供電來源 | 電池盒 |
 | 韌體 | `test/fx/main.c`、`car/fx.c`；Git commit：待填 |
 | 燒錄與終端 | PICkit 4、XC8 v4.00、PuTTY 9600 8N1 |
 
