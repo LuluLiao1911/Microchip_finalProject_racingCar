@@ -173,12 +173,13 @@ static const char *const ZONE_NAME[]  = { "-", "FINISH", "ITEMBOX", "TRAP", "CP1
 static const char *const STATE_NAME[] = { "IDLE", "COUNT", "RUN", "END" };
 
 /* ---- radio ---- */
-static void queue_status(void)          /* pipe 1: car -> handset */
+static void queue_status(uint8_t pickup) /* pipe 1: car -> handset */
 {
     car_status_t s;
 
     s.type = PKT_CAR_STATUS;
-    s.item = (uint8_t)game_item();
+    /* Report a fresh pickup once even if this packet also used it. */
+    s.item = pickup != ITEM_NONE ? pickup : (uint8_t)game_item();
     s.fx_flags = game_fx_flags();
     if (!connected) {
         s.fx_flags |= FXF_LINK_LOST;
@@ -215,10 +216,15 @@ static void set_state(uint8_t s)
     }
 }
 
-static void on_ctrl(const ctrl_pkt_t *p, uint32_t now)
+static uint8_t on_ctrl(const ctrl_pkt_t *p, uint32_t now)
 {
+    uint8_t pickup = ITEM_NONE;
     if (p->throttle < -100 || p->throttle > 100 || p->steer < -100 || p->steer > 100) {
-        return;
+        return ITEM_NONE;
+    }
+    /* Read and clear the pickup event before the button can consume the item. */
+    if (game_new_item_event()) {
+        pickup = (uint8_t)game_item();
     }
     throttle = p->throttle;
     steer = p->steer;
@@ -233,6 +239,7 @@ static void on_ctrl(const ctrl_pkt_t *p, uint32_t now)
             game_on_item_button();
         }
     }
+    return pickup;
 }
 
 static void on_ref(const ref_cmd_t *p, uint32_t now)
@@ -262,11 +269,12 @@ static void radio_task(uint32_t now)
     for (i = 0; i < RX_BURST && nrf_available(&pipe); i++) {
         len = nrf_read(data);
         if (pipe == RF_PIPE_CTRL) {
+            uint8_t pickup = ITEM_NONE;
             if (len == sizeof ctrl && data[0] == PKT_CTRL) {
                 memcpy(&ctrl, data, sizeof ctrl);
-                on_ctrl(&ctrl, now);
+                pickup = on_ctrl(&ctrl, now);
             }
-            queue_status();
+            queue_status(pickup);
         } else if (pipe == RF_PIPE_REF) {
             if (len == sizeof ref && data[0] == PKT_REF_CMD) {
                 memcpy(&ref, data, sizeof ref);
@@ -424,7 +432,7 @@ int main(void)
     radio_ok = (uint8_t)(nrf_read_reg(NRF_REG_CONFIG) == NRF_CFG_PRX &&
                          nrf_read_reg(NRF_REG_RF_CH) == CAR_CHANNEL);
     if (radio_ok) {
-        queue_status();
+        queue_status(ITEM_NONE);
         queue_report();
     }
     dbg_printf("CAR%u SELFTEST RF=%s RFID=", (unsigned)NODE_ID, radio_ok ? "OK" : "FAIL");

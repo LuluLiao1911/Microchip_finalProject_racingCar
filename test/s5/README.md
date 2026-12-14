@@ -3,7 +3,7 @@
 ## MPLAB X 實板設定
 
 - PIC18F4520、XC8、C99，Include directories 加入 `common` 和 `controller`。
-- Source Files 加入 `controller/main.c`、`controller/input.c`、`controller/led.c`、`common/system.c`、`common/isr.c`、`common/config_bits.c`、`common/nrf24.c`。
+- Source Files 加入 `controller/main.c`、`controller/input.c`、`controller/led.c`、`controller/beep.c`、`common/system.c`、`common/isr.c`、`common/config_bits.c`、`common/nrf24.c`。
 - 手把 1 設 `NODE_ID=3`，手把 2 設 `NODE_ID=4`，UART 統計使用預設的 `DEBUG=1`。自動傳送，終端機設為 9600 8N1。
 
 ## 單機與雙板操作
