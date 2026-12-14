@@ -7,8 +7,9 @@
 #define BEEPS_HIT     3u        /* spin or chaos started */
 #define BEEPS_ITEM    1u        /* new item, or boost started */
 
+/* Each queued pulse includes its trailing silent phase. */
 static uint8_t beeps_left, sounding;
-static uint32_t phase_start;
+static uint32_t phase_start, last_status;
 static uint8_t have_status, old_item, old_fx;
 
 void beep_init(void)
@@ -21,25 +22,41 @@ void beep_init(void)
 
 void beep_start(uint8_t times)
 {
+    if (!times) {
+        beeps_left = sounding = 0;
+        PIN_OUT4 = 0;
+        return;
+    }
+    if (beeps_left) {
+        uint16_t total = (uint16_t)beeps_left + times;
+        beeps_left = (uint8_t)(total > UINT8_MAX ? UINT8_MAX : total);
+        return;
+    }
     beeps_left = times;
-    sounding = times != 0;
+    sounding = 1;
     phase_start = millis();
     PIN_OUT4 = sounding;
 }
 
 void beep_on_status(const car_status_t *s)
 {
-    uint8_t started = (uint8_t)(s->fx_flags & (uint8_t)~old_fx);
-    uint8_t got_item = s->item != ITEM_NONE && s->item != old_item;
+    uint32_t now = millis();
+    if (s->fx_flags & FXF_LINK_LOST) {
+        have_status = 0;
+        return;
+    }
 
-    /* The first status after power-on is only the starting point. */
-    if (have_status) {
-        if (started & (FXF_SPIN | FXF_CHAOS)) {
-            beep_start(BEEPS_HIT);
-        } else if ((started & FXF_BOOST) || got_item) {
+    /* Rebase on the first healthy status after startup or a link gap. */
+    if (have_status && (uint32_t)(now - last_status) < CTRL_LINK_TIMEOUT_MS) {
+        uint8_t started = (uint8_t)(s->fx_flags & (uint8_t)~old_fx);
+        if (s->item != ITEM_NONE && s->item != old_item) {
             beep_start(BEEPS_ITEM);
         }
+        if (started & FXF_BOOST) beep_start(BEEPS_ITEM);
+        if (started & FXF_SPIN) beep_start(BEEPS_HIT);
+        if (started & FXF_CHAOS) beep_start(BEEPS_HIT);
     }
+    last_status = now;
     have_status = 1;
     old_item = s->item;
     old_fx = s->fx_flags;
@@ -59,9 +76,9 @@ void beep_task(void)
     phase_start = now;
     if (sounding) {
         sounding = 0;
-        beeps_left--;
     } else {
-        sounding = 1;
+        beeps_left--;
+        sounding = beeps_left != 0;
     }
     PIN_OUT4 = sounding;
 }
