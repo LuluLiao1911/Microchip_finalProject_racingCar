@@ -14,6 +14,7 @@
 #define PIN_RFID_SS         LATDbits.LATD0      /* RD0，DIP 19，J2-9；非車節點保持高電位 */
 #define PIN_SPI_SCK         LATCbits.LATC3      /* RC3，DIP 18，J2-3，MSSP 驅動，不要直接寫 */
 #define PIN_SPI_MOSI        LATCbits.LATC5      /* RC5，DIP 24，J2-4，MSSP 驅動 */
+#define PIN_SPI_MOSI_PIN5   LATAbits.LATA3      /* RA3，DIP 5，只有車 2 的 H1-C 用（軟體 SPI，見 system.c） */
 #define PIN_SPI_MISO        PORTCbits.RC4       /* RC4，DIP 23，J2-5，輸入 */
 #define PIN_UART_TX         LATCbits.LATC6      /* RC6，DIP 25，J6-2，EUSART 驅動 */
 #define PIN_UART_RX         PORTCbits.RC7       /* RC7，DIP 26，J6-3，輸入 */
