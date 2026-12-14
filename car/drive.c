@@ -2,6 +2,8 @@
  * TODO???? H5 ?????? 3 ????? PR?
  */
 #include "drive.h"
+#include "protocol.h"
+#define CAR2_STRAIGHT_LEFT_TRIM (-2)
 #include "system.h"
 #include "pins.h"
 
@@ -161,10 +163,19 @@ void drive_task(void)
         output(left_level, right_level,
                (unsigned)(left_level < 0 ? -left_level : left_level),
                (unsigned)(right_level < 0 ? -right_level : right_level));
-    } else output(left_level, right_level, magnitude(left_level, DRIVE_TRIM_L),
-           magnitude(right_level, DRIVE_TRIM_R));
+    } else{
+        int trim = DRIVE_TRIM_L;
+#if NODE_ID == NODE_CAR2
+        if (left_goal == right_goal && left_goal != 0 && left_level == right_level) {
+            trim += CAR2_STRAIGHT_LEFT_TRIM;
+        }
+#endif
+        output(left_level, right_level, magnitude(left_level, trim),
+               magnitude(right_level, DRIVE_TRIM_R));
+    }
     PIN_STBY = left_level != 0 || right_level != 0;
 }
+
 
 #ifdef H5_TEST
 /* Observe the actual PWM register; both wheels are equal in ramp test. */
