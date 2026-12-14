@@ -5,6 +5,7 @@
 #include "nrf24.h"
 #include "input.h"
 #include "led.h"
+#include "beep.h"
 
 #if NODE_ID == NODE_CTRL1
 #define CTRL_NUMBER 1u
@@ -47,6 +48,7 @@ static void send_controls(void)
             last_ok = millis();
             linked = 1;
             valid_status++;
+            beep_on_status(&status);
         }
     }
 }
@@ -80,6 +82,7 @@ int main(void)
     system_init();
     input_init();
     led_init();
+    beep_init();
     nrf_init_ptx(CTRL_CHANNEL, ctrl_addr);
     uint8_t rf_ok = nrf_read_reg(NRF_REG_CONFIG) == NRF_CFG_PTX &&
                     nrf_read_reg(NRF_REG_RF_CH) == CTRL_CHANNEL;
@@ -98,6 +101,7 @@ int main(void)
         }
         update_led(now);
         led_task();
+        beep_task();
 
         uint32_t elapsed = now - window;
         if (elapsed >= REPORT_MS) {
