@@ -3,7 +3,9 @@
  */
 #include "drive.h"
 #include "protocol.h"
-#define CAR2_STRAIGHT_LEFT_TRIM (-2)
+/* Car 2 going straight: right wheel -4 %, and -5 % on one step out of 4 (average -4.25 %). */
+#define CAR2_STRAIGHT_RIGHT_TRIM   (-4)
+#define CAR2_STRAIGHT_TRIM_STEPS   4u
 #include "system.h"
 #include "pins.h"
 
@@ -163,15 +165,17 @@ void drive_task(void)
         output(left_level, right_level,
                (unsigned)(left_level < 0 ? -left_level : left_level),
                (unsigned)(right_level < 0 ? -right_level : right_level));
-    } else{
-        int trim = DRIVE_TRIM_L;
+    } else {
+        int trim_r = DRIVE_TRIM_R;
 #if NODE_ID == NODE_CAR2
+        static uint8_t trim_step;
         if (left_goal == right_goal && left_goal != 0 && left_level == right_level) {
-            trim += CAR2_STRAIGHT_LEFT_TRIM;
+            trim_step = (uint8_t)((trim_step + 1u) % CAR2_STRAIGHT_TRIM_STEPS);
+            trim_r += CAR2_STRAIGHT_RIGHT_TRIM - (trim_step == 0);
         }
 #endif
-        output(left_level, right_level, magnitude(left_level, trim),
-               magnitude(right_level, DRIVE_TRIM_R));
+        output(left_level, right_level, magnitude(left_level, DRIVE_TRIM_L),
+               magnitude(right_level, trim_r));
     }
     PIN_STBY = left_level != 0 || right_level != 0;
 }
