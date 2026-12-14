@@ -169,7 +169,7 @@ void drive_task(void)
         int trim_r = DRIVE_TRIM_R;
 #if NODE_ID == NODE_CAR2
         static uint8_t trim_step;
-        if (left_goal == right_goal && left_goal != 0) {
+        if (left_goal == right_goal && left_goal != 0 && left_level == right_level) {
             trim_step = (uint8_t)((trim_step + 1u) % CAR2_STRAIGHT_TRIM_STEPS);
             trim_r += CAR2_STRAIGHT_RIGHT_TRIM - (trim_step == 0);
         }

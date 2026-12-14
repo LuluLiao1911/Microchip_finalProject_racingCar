@@ -6,6 +6,7 @@
  *   FXF_CHAOS  FX_CHAOS_MS  steer = -steer
  */
 #include "effects.h"
+#include "drive.h"
 #include "../common/protocol.h"
 #include "../common/system.h"
 
@@ -62,8 +63,13 @@ void effects_apply(int8_t *throttle, int8_t *steer, uint8_t *pwm_cap)
         *steer = (*steer == INT8_MIN) ? INT8_MAX : (int8_t)(-*steer);
     }
     if (g_flags & FXF_BOOST) {
-        /* raise the stick by the same ratio as the cap, so boost also works at part throttle */
-        int16_t t = (int16_t)*throttle * PWM_CAP_BOOST / PWM_CAP_NORMAL;
+        /* Keep neutral stick drift inside the drive deadzone before scaling. */
+        int16_t t = *throttle;
+        if (t >= -DRIVE_DEADZONE && t <= DRIVE_DEADZONE) {
+            t = 0;
+        } else {
+            t = t * PWM_CAP_BOOST / PWM_CAP_NORMAL;
+        }
         *throttle = (int8_t)(t > 100 ? 100 : t < -100 ? -100 : t);
         *pwm_cap = PWM_CAP_BOOST;
     }
