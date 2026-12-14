@@ -280,7 +280,7 @@ static void radio_task(uint32_t now)
     }
 }
 
-/* ---- motors, light, buzzer ---- */
+/* ---- motors, light ---- */
 static void motor_update(void)
 {
     int8_t t = throttle, s = steer;
@@ -322,18 +322,12 @@ static void light_update(void)          /* priority: CLAUDE.md section 9 */
     }
 }
 
-static void beep_update(void)
+/* Log a line when the item or an effect changes. The buzzer is on the handset (controller/beep.c). */
+static void event_update(void)
 {
     static uint8_t old_fx, old_item;
     uint8_t fx = game_fx_flags(), item = (uint8_t)game_item();
-    uint8_t started = (uint8_t)(fx & (uint8_t)~old_fx);
-    uint8_t got_item = game_new_item_event();
 
-    if (started & (FXF_SPIN | FXF_CHAOS)) {
-        fx_beep(3);
-    } else if ((started & FXF_BOOST) || got_item) {
-        fx_beep(1);
-    }
     if (fx != old_fx || item != old_item) {
         event = 1;
     }
@@ -488,7 +482,7 @@ int main(void)
                 }
             }
         }
-        beep_update();
+        event_update();
         light_update();
         motor_update();
         drive_task();

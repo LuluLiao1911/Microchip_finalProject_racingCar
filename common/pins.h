@@ -48,7 +48,7 @@
 #define PIN_OUT1            LATEbits.LATE0      /* J5-3：車/手把 RGB 紅；裁判台 紅燈 1 */
 #define PIN_OUT2            LATEbits.LATE1      /* J5-4：RGB 綠；紅燈 2 */
 #define PIN_OUT3            LATEbits.LATE2      /* J5-5：RGB 藍；紅燈 3 */
-#define PIN_OUT4            LATBbits.LATB0      /* J5-6：車 蜂鳴器（經 S8050）；裁判台 綠燈 */
+#define PIN_OUT4            LATBbits.LATB0      /* J5-6：手把 蜂鳴器（經 S8050）；裁判台 綠燈；車 不接 */
 
 /* ---- 接線檢查：J2–J6 的 27 支訊號腳，test/core 的腳位掃描用 ----
  * X(名稱, LAT 位元, TRIS 位元, 種類)；種類 PINKIND_SPI、PINKIND_UART 的腳，掃描時要先關掉該模組。
