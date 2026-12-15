@@ -10,10 +10,12 @@ H3 RFID 讀頭（`car/rfid.c`、`car/zones.c`）的測試程式（負責人：C�
 
 - 檔案：`test/rfid/main.c`、`car/rfid.c`、`car/zones.c`、`common/system.c`、`common/isr.c`、`common/config_bits.c`
 - Include 目錄：`common`
-- 巨集：`NODE_ID=2`（C 的核心板是車 2；只影響開機訊息）
+- 巨集：`NODE_ID` 要配合核心板，會影響 MOSI 用哪支腳，設錯會讀不到 RC522：
+  - H1-C（MOSI 接 PIC 第 5 腳）：`NODE_ID=2`
+  - 其他核心板（MOSI 接第 24 腳）：`NODE_ID=1`；要用 2 時另外加 `MOSI_PIN5=0`
 - C 標準：C99
 
-命令列（不開 MPLAB X 也可以）：
+命令列（不開 MPLAB X 也可以；這裡是 H1-C，其他核心板把 `-DNODE_ID=2` 改成 `-DNODE_ID=1`）：
 
 ```
 xc8-cc -mcpu=18F4520 -mdfp=<PIC18Fxxxx_DFP>/xc8 -std=c99 -O2 -DNODE_ID=2 -Icommon -o rfid.elf test/rfid/main.c car/rfid.c car/zones.c common/system.c common/isr.c common/config_bits.c
@@ -29,4 +31,4 @@ xc8-cc -mcpu=18F4520 -mdfp=<PIC18Fxxxx_DFP>/xc8 -std=c99 -O2 -DNODE_ID=2 -Icommo
 | `c` | 開／關連續模式：每 `RFID_POLL_MS` 呼叫 `rfid_poll()`，剛進入格子時印 `ZONE FINISH t=…`（也有 `CP1`–`CP4`、`ITEMBOX`、`TRAP`） | 4、5、7 |
 | `m` | 印連續模式下 `rfid_poll()` 最長執行時間（沒卡／有卡分開，單位 µs），印完歸零 | 6 |
 
-開機印 `RFID SELFTEST NODE=2 VER=0x92 OK`。
+開機訊息範例為 `RFID SELFTEST NODE=2 VER=0x82 OK`。`NODE` 依 `NODE_ID` 設定顯示。測試程式接受 `0x91`、`0x92` 和相容晶片的 `0x82`，本專案使用的兩顆讀頭實測皆為 `0x82`。

@@ -7,7 +7,7 @@
 | 測試環境 | 實際使用 |
 |---|---|
 | H1 板號、供電來源 | H1-C（車 2 核心板）；外接 5V 電源接 J1，USB–TTL 只接 GND／TX／RX |
-| 測試韌體版本（Git commit） | `eba66ea` 的 `test/rf`，但 `system.c` 換成**軟體 SPI 版（MOSI 改用 PIC 第 5 腳 RA3）**，不是標準韌體（修改版不放進 repo，由 C 自己燒錄），原因見異常紀錄 |
+| 測試韌體版本（Git commit） | `eba66ea` 的 `test/rf`，但 `system.c` 換成**軟體 SPI 版（MOSI 改用 PIC 第 5 腳 RA3）**，不是當時的標準韌體，原因見異常紀錄。之後已由 PR #29 放進 `common/system.c`，`NODE_ID=2` 會自動使用 |
 | 雙板互測對象、日期 | H1-B＋RF-C1（標準 `test/rf`），2026-12-13 |
 
 ## 單板驗證
