@@ -6,6 +6,10 @@
 /* Car 2 going straight: right wheel -4 %, and -5 % on one step out of 4 (average -4.25 %). */
 #define CAR2_STRAIGHT_RIGHT_TRIM   (-4)
 #define CAR2_STRAIGHT_TRIM_STEPS   4u
+/* Steering scale in %: 100 = full, 80 = handset -100..+100 becomes -80..+80. */
+#ifndef DRIVE_STEER_PCT
+#define DRIVE_STEER_PCT            80
+#endif
 #include "system.h"
 #include "pins.h"
 
@@ -132,6 +136,7 @@ void drive_set(int8_t throttle, int8_t steer)
     int t = throttle, s = steer;
     if (t >= -DRIVE_DEADZONE && t <= DRIVE_DEADZONE) t = 0;
     if (s >= -DRIVE_DEADZONE && s <= DRIVE_DEADZONE) s = 0;
+    s = s * DRIVE_STEER_PCT / 100;
     if (!t && !s && !slowing) {
         /* Begin at the duty actually applied, including raw mode and trim. */
         left_level = applied_left;

@@ -4,7 +4,7 @@
 #include <stdint.h>
 #define DRIVE_DEADZONE       8
 #define DRIVE_RAMP_PER_10MS  4
-#define DRIVE_MIN_PWM        25   /* 實測後修改 */
+#define DRIVE_MIN_PWM        30   /* 實測後修改 */
 #define DRIVE_TRIM_L         0
 #define DRIVE_TRIM_R         0
 
