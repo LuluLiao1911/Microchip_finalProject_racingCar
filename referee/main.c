@@ -39,6 +39,7 @@ static const uint8_t count_lights[4] = {
 
 static uint8_t state, race_id, countdown, winner, lcd_force, lcd_pending, next_car;
 static uint8_t lap[2], attack_seq[2], attack_item[2], last_seen[2], linked[2];
+static uint8_t last_item[2];                        /* 上次回報的道具，從沒有變有就播 SND_ITEM */
 static uint8_t sent[2], acked[2];
 static uint32_t last_ok[2], t_step, t_start, t_end, t_btn, t_poll, t_lcd;
 static char rows[2][17];
@@ -199,6 +200,7 @@ static void enter_countdown(uint32_t now)
         attack_seq[i] = 0;
         attack_item[i] = ITEM_BANANA;
         last_seen[i] = 0;
+        last_item[i] = ITEM_NONE;
     }
     state = RACE_COUNTDOWN;
     countdown = 3;
@@ -283,6 +285,10 @@ static void poll_car(uint8_t i, uint32_t now)
         lap[i] = rep.lap;
         lcd_force = 1;
     }
+    if (state == RACE_RUNNING && rep.item != ITEM_NONE && rep.item != last_item[i]) {
+        ui_sound(SND_ITEM);                         /* 拿到道具 */
+    }
+    last_item[i] = rep.item;
     if (rep.attacks_sent != last_seen[i]) {         /* 和上次不同就轉發給對手一次 */
         last_seen[i] = rep.attacks_sent;
         if (rep.last_attack == ITEM_BANANA || rep.last_attack == ITEM_CHAOS) {
