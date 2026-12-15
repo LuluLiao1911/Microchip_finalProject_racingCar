@@ -1,11 +1,11 @@
-/* common/protocol.h  PIC Kart 通訊協定 v2 —— 所有欄位都是 1 byte
+/* common/protocol.h  PIC Kart 通訊協定 v3 —— 所有欄位都是 1 byte
  * 負責人：A。修改必須走 P2 流程（Issue → PR → 相關人同意 → PROTO_VERSION +1 → 全部節點重燒）。
  */
 #ifndef PROTOCOL_H
 #define PROTOCOL_H
 #include <stdint.h>
 
-#define PROTO_VERSION        2
+#define PROTO_VERSION        3
 
 #define NODE_CAR1            1
 #define NODE_CAR2            2
@@ -34,7 +34,7 @@
 
 #define RACE_LAPS            3
 #define LAP_MIN_MS           5000
-#define CHECKPOINT_COUNT     4       /* 一圈要依序通過 ZONE_CP1..ZONE_CP4 才能過終點加圈 */
+#define CHECKPOINT_COUNT     2       /* 一圈要依序通過 ZONE_CP1、ZONE_CP2 才能過終點加圈；ZONE_CP3、ZONE_CP4 保留不用 */
 #define ITEM_COOLDOWN_MS     2000
 #define FX_BOOST_MS          2000    /* 暫定，會議 3 實測後調整 */
 #define FX_SPIN_MS           1000
