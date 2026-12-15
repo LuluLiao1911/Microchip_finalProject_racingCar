@@ -29,7 +29,7 @@ uint8_t rfid_read_raw(uint8_t uid[4]);  /* car/rfid.c 內部函式，只給測�
 static const char *const ZONE_NAME[] = { "NONE", "FINISH", "ITEMBOX", "TRAP", "CP1", "CP2", "CP3", "CP4" };
 /* ZONE_CARDS 的順序（卡片背面的編號），見 car/zones.c */
 static const char *const CARD_NAME[ZONE_CARD_COUNT] = {
-    "F-1", "F-2", "CP1-1", "CP1-2", "CP2-1", "CP2-2", "CP3-1", "CP3-2", "CP4-1", "CP4-2",
+    "F-1", "F-2", "F-3", "F-4", "CP1-1", "CP1-2", "CP1-3", "CP1-4", "CP2-1", "CP2-2", "CP2-3",
     "I-A", "I-B", "T-1"
 };
 
