@@ -26,9 +26,9 @@ xc8-cc -mcpu=18F4520 -mdfp=<PIC18Fxxxx_DFP>/xc8 -std=c99 -O2 -DNODE_ID=2 -Icommo
 | 鍵 | 作用 | 對應驗證 |
 |---|---|---|
 | `v` | 印 `RC522 VER=0x92 OK`（0x91、0x82 也正常，0x82 是相容晶片；0x00／0xFF = 沒接好） | 1 |
-| `u` | 讀一次卡：表上的卡印 `UID=… ZONE=CP1 CARD=CP1-1`（13 張卡的編號見 `car/zones.c`）；不在表上的卡印 `UNKNOWN UID=…` 和一行可以貼進 `car/zones.c` 的程式碼 | 2、7 |
+| `u` | 讀一次卡：表上的卡印 `UID=… ZONE=CP1 CARD=CP1-1`（14 張卡的編號見 `car/zones.c`）；不在表上的卡印 `UNKNOWN UID=…` 和一行可以貼進 `car/zones.c` 的程式碼 | 2、7 |
 | `d` | 連讀 10 次，印 `READ n/10` | 3 |
-| `c` | 開／關連續模式：每 `RFID_POLL_MS` 呼叫 `rfid_poll()`，剛進入格子時印 `ZONE FINISH t=…`（也有 `CP1`–`CP4`、`ITEMBOX`、`TRAP`） | 4、5、7 |
+| `c` | 開／關連續模式：每 `RFID_POLL_MS` 呼叫 `rfid_poll()`，剛進入格子時印 `ZONE FINISH t=…`（也有 `CP1`、`CP2`、`ITEMBOX`、`TRAP`） | 4、5、7 |
 | `m` | 印連續模式下 `rfid_poll()` 最長執行時間（沒卡／有卡分開，單位 µs），印完歸零 | 6 |
 
 開機訊息範例為 `RFID SELFTEST NODE=2 VER=0x82 OK`。`NODE` 依 `NODE_ID` 設定顯示。測試程式接受 `0x91`、`0x92` 和相容晶片的 `0x82`，本專案使用的兩顆讀頭實測皆為 `0x82`。

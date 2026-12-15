@@ -22,8 +22,8 @@
 ## 1. 專案概要
 
 - 實體簡化版瑪利歐賽車：2 台車、2 支手把、1 個裁判台，共 5 個節點，每個節點一顆 PIC18F4520。
-- 節點之間用 nRF24L01+ 無線通訊；車底 RC522 讀賽道上的 RFID 卡（終點門、檢查點 CP1–CP4、道具格、陷阱格）。
-- 規則：3 圈；一圈要依序通過 CP1→CP4 再過終點才算，單圈少於 5 秒不算；踩到陷阱格打轉 1 秒；道具 3 種：加速（自己）、香蕉（對手打轉 1 秒）、混亂（對手左右顛倒 3 秒）；一次只能持有一個道具，拿到後 2 秒內不再拿。
+- 節點之間用 nRF24L01+ 無線通訊；車底 RC522 讀賽道上的 RFID 卡（終點門、檢查點 CP1、CP2、道具格、陷阱格）。
+- 規則：3 圈；一圈要依序通過 CP1→CP2 再過終點才算，單圈少於 5 秒不算；第 1、2 圈過終點拿一個道具（手上有就換成另一種）；踩到陷阱格打轉 1 秒；道具 3 種：加速（自己）、香蕉（對手打轉 1 秒）、混亂（對手左右顛倒 3 秒）；一次只能持有一個道具，再拿到會換成另一種；拿到後 2 秒內不再拿。
 - 工具鏈：MPLAB X＋XC8，C99。內部振盪器 8 MHz × PLL = 32 MHz。
 - MPLAB X configuration 與 `NODE_ID`：`car1`=1、`car2`=2、`ctrl1`=3、`ctrl2`=4、`ref`=5（用 `-DNODE_ID=n` 定義）。
 
@@ -145,12 +145,12 @@ nRF IRQ 不接 INT0：INT0 是施密特輸入，5V 下要約 4V 才算高，nRF 
 - 車子 pipe 1 收手把、pipe 2 收裁判台。
 
 ```c
-/* common/protocol.h  PIC Kart 通訊協定 v2 —— 所有欄位都是 1 byte */
+/* common/protocol.h  PIC Kart 通訊協定 v3 —— 所有欄位都是 1 byte */
 #ifndef PROTOCOL_H
 #define PROTOCOL_H
 #include <stdint.h>
 
-#define PROTO_VERSION        2
+#define PROTO_VERSION        3
 
 #define NODE_CAR1            1
 #define NODE_CAR2            2
@@ -179,7 +179,7 @@ nRF IRQ 不接 INT0：INT0 是施密特輸入，5V 下要約 4V 才算高，nRF 
 
 #define RACE_LAPS            3
 #define LAP_MIN_MS           5000
-#define CHECKPOINT_COUNT     4       /* 一圈要依序通過 ZONE_CP1..ZONE_CP4 才能過終點加圈 */
+#define CHECKPOINT_COUNT     2       /* 一圈要依序通過 ZONE_CP1、ZONE_CP2 才能過終點加圈；ZONE_CP3、ZONE_CP4 保留不用 */
 #define ITEM_COOLDOWN_MS     2000
 #define FX_BOOST_MS          2000    /* 暫定，會議 3 實測後調整 */
 #define FX_SPIN_MS           1000
@@ -317,7 +317,7 @@ uint8_t rfid_version(void);                   /* 0x91 或 0x92 正常 */
 zone_t  rfid_poll(void);                      /* 每 RFID_POLL_MS；只在剛進入格子時回傳，依類型防彈跳；≤ 8 ms */
 uint8_t rfid_last_uid(uint8_t uid[4]);
 typedef struct { uint8_t uid[4]; uint8_t zone; } zone_card_t;
-#define ZONE_CARD_COUNT 13                    /* 終點 2、CP1–CP4 各 2、道具格 2、陷阱 1 */
+#define ZONE_CARD_COUNT 14                    /* 終點 4、CP1 4、CP2 3、道具格 2、陷阱 1 */
 extern const zone_card_t ZONE_CARDS[ZONE_CARD_COUNT];
 
 /* H4 car/battery.h */
@@ -393,9 +393,9 @@ void audio_volume(uint8_t v);                 /* 0–30，指令 0x06 */
 
 **遊戲規則實作（S4）：**
 
-- 計圈：`game_reset()`、`game_on_race_start()` 時 `next_cp = ZONE_CP1`，`game_on_race_start()` 記 `t_lap = now`。`ZONE_CP<n>` 且等於 `next_cp` → `next_cp` 往下一個；順序不對就忽略（要回頭補過）。`ZONE_FINISH` 且 CP1–CP4 都過了、`now - t_lap >= LAP_MIN_MS` → lap +1、`t_lap = now`、`next_cp` 歸回 `ZONE_CP1`；否則忽略。到 `RACE_LAPS` 後不再加。起跑位置在終點門後方。
+- 計圈：`game_reset()`、`game_on_race_start()` 時 `next_cp = ZONE_CP1`，`game_on_race_start()` 記 `t_lap = now`。`ZONE_CP<n>` 且等於 `next_cp` → `next_cp` 往下一個；順序不對就忽略（要回頭補過）。`ZONE_FINISH` 且 CP1、CP2 都過了、`now - t_lap >= LAP_MIN_MS` → lap +1、`t_lap = now`、`next_cp` 歸回 `ZONE_CP1`；否則忽略。到 `RACE_LAPS` 後不再加。起跑位置在終點門後方。
 - 陷阱：`ZONE_TRAP` → `effects_start(FXF_SPIN)`，和香蕉一樣打轉 `FX_SPIN_MS`，燈號與手把蜂鳴器照 `FXF_SPIN`。
-- 拿道具：`ZONE_ITEMBOX`、手上沒道具、距上次拿 ≥ `ITEM_COOLDOWN_MS` → `rand() % 3 + 1`；種子在 `game_on_race_start()` 用 `srand(TMR0L ^ (uint16_t)millis())`。
+- 拿道具：`ZONE_ITEMBOX`，以及第 1、2 圈加圈時（第 3 圈不給）。距上次拿 < `ITEM_COOLDOWN_MS` 不給；手上沒道具 → `rand() % 3 + 1`；手上有道具 → 換成另外兩種之一（item 一定改變，手把才會嗶）；種子在 `game_on_race_start()` 用 `srand(TMR0L ^ (uint16_t)millis())`。
 - 用道具：加速 → `effects_start(FXF_BOOST)`；香蕉／混亂 → `attacks_sent` +1、`last_attack = item`；用完 item = NONE。
 - 被攻擊：香蕉 → SPIN（throttle 0、steer +100，蓋過其他效果）1 秒；混亂 → steer 反向 3 秒；加速 → `*pwm_cap = PWM_CAP_BOOST`。
 - `game.c`／`effects.c` 不呼叫任何硬體函式。

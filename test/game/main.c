@@ -1,6 +1,6 @@
 /* test/game/main.c  S4 遊戲邏輯（car/game.c、car/effects.c）的終端機測試，對應手冊的 test/game。
  * 負責人：C。UART 9600 8N1，按一個鍵就執行（不用 Enter）：
- *   G 開跑   1–4 過檢查點 CP1–CP4   F 過終點   X 踩陷阱   I 道具格   U 道具鍵
+ *   G 開跑   1–2 過檢查點 CP1–CP2   F 過終點   X 踩陷阱   I 道具格   U 道具鍵
  *   B 被香蕉打（seq+1）   C 被混亂打（seq+1）
  *   S 同一個 seq 再送 5 次   R 新的一場   T 拿道具 300 次統計   P 印目前狀態   ? 說明
  * 效果開始／結束時印 FX xxx ON/OFF t=…，ON 的同時印 effects_apply() 對測試輸入的改變。
@@ -49,7 +49,7 @@ static void print_state(void)
 {
     uint8_t cp = game_next_cp();
 
-    /* NEXT=CP1..CP4 是下一個該過的檢查點；四個都過了印 NEXT=FINISH */
+    /* NEXT=CP1、CP2 是下一個該過的檢查點；都過了印 NEXT=FINISH（協定 v3） */
     if (cp >= ZONE_CP1 + CHECKPOINT_COUNT) {
         say("NEXT=FINISH ");
     } else {
@@ -111,6 +111,9 @@ static void cmd_zone(zone_t z)
     uint8_t before = (uint8_t)game_item();
 
     game_on_zone(z);
+    if (z == ZONE_FINISH && game_new_item_event()) {    /* Issue #38：第 1、2 圈過終點拿道具 */
+        say("LAP ITEM=%s (was %s)\n", item_name((uint8_t)game_item()), item_name(before));
+    }
     if (z == ZONE_ITEMBOX) {
         if (game_new_item_event()) {
             say("ITEM=%s\n", item_name((uint8_t)game_item()));
@@ -204,7 +207,7 @@ static void stats_step(uint32_t now)
 
 static void cmd_help(void)
 {
-    say("G start  1-4 CP1-CP4  F finish  X trap  I itembox  U use\n");
+    say("G start  1-2 CP1-CP2  F finish  X trap  I itembox  U use\n");
     say("B banana  C chaos  S resend  R reset  T stats  P state\n");
 }
 
@@ -219,7 +222,7 @@ static void run_key(char c)
         game_on_race_start();
         say("RACE START t=%lu\n", (unsigned long)millis());
         break;
-    case '1': case '2': case '3': case '4':
+    case '1': case '2':
         cmd_zone((zone_t)(ZONE_CP1 + (c - '1')));
         break;
     case 'F': case 'f':
