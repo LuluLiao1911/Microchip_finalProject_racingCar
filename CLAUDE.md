@@ -56,7 +56,7 @@
 ```
 common/      config_bits.c  pins.h  system.c/.h  isr.c  protocol.h  nrf24.c/.h   ← A
 car/         main.c ← B   drive.c  battery.c  fx.c ← B   rfid.c  zones.h  game.c  effects.c ← C
-controller/  main.c  input.c  led.c ← D
+controller/  main.c  input.c  led.c  beep.c ← D
 referee/     main.c ← A   lcd.c  lights.c  audio.c ← D
 test/<代號>/  各模組的測試程式（擁有者同該模組）
 docs/modules/<代號>.md   驗證紀錄、實測數值、照片
@@ -76,9 +76,9 @@ docs/PIC_Kart_硬體模組手冊.pdf
 | H3 | RFID 讀頭 ×2 | C | `car/rfid.c`、`car/zones.h` |
 | H4 | CPWR 車用電源板 ×2（2 顆 18650 串聯） | B | `car/battery.c` |
 | H5 | MOT 馬達驅動板 ×2（TB6612FNG） | B | `car/drive.c` |
-| H6 | FX 車燈蜂鳴器板 ×2 | B | `car/fx.c` |
+| H6 | FX 車燈板 ×2（蜂鳴器已移到 H8） | B | `car/fx.c` |
 | H7 | CHS 底盤 ×2 | E | 機構 |
-| H8 | JOY 手把板 ×2 | D | `controller/input.c`、`controller/led.c` |
+| H8 | JOY 手把板 ×2（含蜂鳴器） | D | `controller/input.c`、`controller/led.c`、`controller/beep.c` |
 | H9 | PANEL 裁判台面板（LCD1602、起跑燈） | D | `referee/lcd.c`、`referee/lights.c` |
 | H10 | AUD 音效板（DFPlayer Mini） | D | `referee/audio.c` |
 | H11 | TRK 賽道 | E | 機構 |
@@ -136,7 +136,7 @@ nRF IRQ 不接 INT0：INT0 是施密特輸入，5V 下要約 4V 才算高，nRF 
 | J6 UART | 1 GND、2 TX、3 RX |
 | J7 RFID 座（在車用 H2 上，3.3V） | 1 SDA、2 SCK、3 MOSI、4 MISO、5 IRQ（不接）、6 GND、7 RST（3.3V）、8 3.3V |
 
-各節點用途：J3 在車接馬達（AIN1、AIN2、BIN1、BIN2、STBY、—、PWMA、PWMB）、在裁判台接 LCD（RS、E、D4–D7）；J4 在手把接搖桿 X／Y、搖桿鍵、道具鍵，在車只用第 5 腳（電池分壓），在裁判台只用第 6 腳（開始鍵）；J5 在車是 RGB＋蜂鳴器、在手把是 RGB、在裁判台是紅 1–3＋綠燈。
+各節點用途：J3 在車接馬達（AIN1、AIN2、BIN1、BIN2、STBY、—、PWMA、PWMB）、在裁判台接 LCD（RS、E、D4–D7）；J4 在手把接搖桿 X／Y、搖桿鍵、道具鍵，在車只用第 5 腳（電池分壓），在裁判台只用第 6 腳（開始鍵）；J5 在車是 RGB、在手把是 RGB＋蜂鳴器、在裁判台是紅 1–3＋綠燈。
 
 ## 7. 通訊協定
 
@@ -360,7 +360,7 @@ void    effects_apply(int8_t *throttle, int8_t *steer, uint8_t *pwm_cap);
 uint8_t effects_flags(void);
 void    effects_task(void);
 
-/* H8 controller/input.h、led.h */
+/* H8 controller/input.h、led.h、beep.h */
 void    input_init(void);                     /* 開機 0.5 秒中心校正 */
 int8_t  input_throttle(void);
 int8_t  input_steer(void);
@@ -369,6 +369,10 @@ void    input_task(void);
 void    led_init(void);
 void    led_show(uint8_t color, uint8_t blink_hz);
 void    led_task(void);
+void    beep_init(void);
+void    beep_start(uint8_t times);
+void    beep_on_status(const car_status_t *s); /* 每次收到有效的車子狀態時呼叫 */
+void    beep_task(void);
 
 /* H9 referee/lcd.h、lights.h */
 void lcd_init(void);
@@ -390,7 +394,7 @@ void audio_volume(uint8_t v);                 /* 0–30，指令 0x06 */
 **遊戲規則實作（S4）：**
 
 - 計圈：`game_reset()`、`game_on_race_start()` 時 `next_cp = ZONE_CP1`，`game_on_race_start()` 記 `t_lap = now`。`ZONE_CP<n>` 且等於 `next_cp` → `next_cp` 往下一個；順序不對就忽略（要回頭補過）。`ZONE_FINISH` 且 CP1–CP4 都過了、`now - t_lap >= LAP_MIN_MS` → lap +1、`t_lap = now`、`next_cp` 歸回 `ZONE_CP1`；否則忽略。到 `RACE_LAPS` 後不再加。起跑位置在終點門後方。
-- 陷阱：`ZONE_TRAP` → `effects_start(FXF_SPIN)`，和香蕉一樣打轉 `FX_SPIN_MS`，燈號與蜂鳴器照 `FXF_SPIN`。
+- 陷阱：`ZONE_TRAP` → `effects_start(FXF_SPIN)`，和香蕉一樣打轉 `FX_SPIN_MS`，燈號與手把蜂鳴器照 `FXF_SPIN`。
 - 拿道具：`ZONE_ITEMBOX`、手上沒道具、距上次拿 ≥ `ITEM_COOLDOWN_MS` → `rand() % 3 + 1`；種子在 `game_on_race_start()` 用 `srand(TMR0L ^ (uint16_t)millis())`。
 - 用道具：加速 → `effects_start(FXF_BOOST)`；香蕉／混亂 → `attacks_sent` +1、`last_attack = item`；用完 item = NONE。
 - 被攻擊：香蕉 → SPIN（throttle 0、steer +100，蓋過其他效果）1 秒；混亂 → steer 反向 3 秒；加速 → `*pwm_cap = PWM_CAP_BOOST`。
@@ -402,9 +406,9 @@ void audio_volume(uint8_t v);                 /* 0–30，指令 0x06 */
 
 ## 9. 燈號規則（車燈與手把燈相同）
 
-由上往下取第一個符合的：
+燈號由上往下取第一個符合的狀況。手把蜂鳴器（#35）會累加各個新事件的提示音次數，依序播放。例如打轉時又拿到道具，燈號仍為紅色快閃，蜂鳴器共響 4 聲（打轉 3 聲＋拿道具 1 聲）。重複收到相同狀態不會再響。
 
-| 狀況 | 燈號 | 車子蜂鳴器 |
+| 狀況 | 燈號 | 手把蜂鳴器 |
 |---|---|---|
 | 手把斷線 | 白 4 Hz 閃 | — |
 | `FXF_SPIN` | 紅 8 Hz 閃 | 嗶 3 聲 |
