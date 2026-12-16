@@ -1,4 +1,4 @@
-/* Handset buzzer: beeps when the car reports a new item or a new effect. */
+/* Handset buzzer: beeps when the car reports a new item, a new effect, or a passed checkpoint. */
 #include "beep.h"
 #include "system.h"
 #include "pins.h"
@@ -6,11 +6,12 @@
 #define BEEP_PHASE_MS 100u      /* 100 ms on, 100 ms off */
 #define BEEPS_HIT     3u        /* spin or chaos started */
 #define BEEPS_ITEM    1u        /* new item, or boost started */
+#define BEEPS_CP      2u        /* passed the next checkpoint in order */
 
 /* Each queued pulse includes its trailing silent phase. */
 static uint8_t beeps_left, sounding;
 static uint32_t phase_start, last_status;
-static uint8_t have_status, old_item, old_fx;
+static uint8_t have_status, old_item, old_fx, old_cp;
 
 void beep_init(void)
 {
@@ -58,6 +59,8 @@ void beep_on_status(const car_status_t *s)
         if (started & FXF_BOOST) beep_start(BEEPS_ITEM);
         if (started & FXF_SPIN) beep_start(BEEPS_HIT);
         if (started & FXF_CHAOS) beep_start(BEEPS_HIT);
+        /* 0 = new race (game_reset), not a checkpoint */
+        if (s->cp_passed != old_cp && s->cp_passed != 0) beep_start(BEEPS_CP);
     }
     last_status = now;
     if (have_status < 2) {
@@ -65,6 +68,7 @@ void beep_on_status(const car_status_t *s)
     }
     old_item = s->item;
     old_fx = s->fx_flags;
+    old_cp = s->cp_passed;
 }
 
 void beep_task(void)

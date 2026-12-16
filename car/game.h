@@ -16,5 +16,6 @@ uint8_t game_attacks_sent(void);
 uint8_t game_last_attack(void);
 uint8_t game_fx_flags(void);
 uint8_t game_new_item_event(void);
+uint8_t game_cp_passed(void);          /* 協定 v4：這場累計依序通過的檢查點次數 */
 
 #endif

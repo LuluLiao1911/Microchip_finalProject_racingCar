@@ -145,12 +145,12 @@ nRF IRQ 不接 INT0：INT0 是施密特輸入，5V 下要約 4V 才算高，nRF 
 - 車子 pipe 1 收手把、pipe 2 收裁判台。
 
 ```c
-/* common/protocol.h  PIC Kart 通訊協定 v3 —— 所有欄位都是 1 byte */
+/* common/protocol.h  PIC Kart 通訊協定 v4 —— 所有欄位都是 1 byte */
 #ifndef PROTOCOL_H
 #define PROTOCOL_H
 #include <stdint.h>
 
-#define PROTO_VERSION        3
+#define PROTO_VERSION        4
 
 #define NODE_CAR1            1
 #define NODE_CAR2            2
@@ -233,6 +233,7 @@ typedef struct {               /* 車 → 手把（pipe 1 ACK payload） */
     uint8_t fx_flags;          /* FXF_* */
     uint8_t lap;               /* 0..RACE_LAPS */
     uint8_t race_state;        /* race_state_t */
+    uint8_t cp_passed;         /* 這場累計依序通過的檢查點次數；手把看到改變就嗶 2 聲（v4） */
 } car_status_t;
 
 typedef struct {               /* 裁判台 → 車（pipe 2），每台 50 ms */
@@ -355,6 +356,7 @@ uint8_t game_attacks_sent(void);
 uint8_t game_last_attack(void);
 uint8_t game_fx_flags(void);
 uint8_t game_new_item_event(void);
+uint8_t game_cp_passed(void);
 void    effects_start(uint8_t fx);
 void    effects_apply(int8_t *throttle, int8_t *steer, uint8_t *pwm_cap);
 uint8_t effects_flags(void);
@@ -393,7 +395,7 @@ void audio_volume(uint8_t v);                 /* 0–30，指令 0x06 */
 
 **遊戲規則實作（S4）：**
 
-- 計圈：`game_reset()`、`game_on_race_start()` 時 `next_cp = ZONE_CP1`，`game_on_race_start()` 記 `t_lap = now`。`ZONE_CP<n>` 且等於 `next_cp` → `next_cp` 往下一個；順序不對就忽略（要回頭補過）。`ZONE_FINISH` 且 CP1、CP2 都過了、`now - t_lap >= LAP_MIN_MS` → lap +1、`t_lap = now`、`next_cp` 歸回 `ZONE_CP1`；否則忽略。到 `RACE_LAPS` 後不再加。起跑位置在終點門後方。
+- 計圈：`game_reset()`、`game_on_race_start()` 時 `next_cp = ZONE_CP1`，`game_on_race_start()` 記 `t_lap = now`。`ZONE_CP<n>` 且等於 `next_cp` → `next_cp` 往下一個、`cp_passed` +1（手把嗶 2 聲；`game_reset()` 歸 0）；順序不對就忽略（要回頭補過）。`ZONE_FINISH` 且 CP1、CP2 都過了、`now - t_lap >= LAP_MIN_MS` → lap +1、`t_lap = now`、`next_cp` 歸回 `ZONE_CP1`；否則忽略。到 `RACE_LAPS` 後不再加。起跑位置在終點門後方。
 - 陷阱：`ZONE_TRAP` → `effects_start(FXF_SPIN)`，和香蕉一樣打轉 `FX_SPIN_MS`，燈號與手把蜂鳴器照 `FXF_SPIN`。
 - 拿道具：`ZONE_ITEMBOX`，以及第 1、2 圈加圈時（第 3 圈不給）。距上次拿 < `ITEM_COOLDOWN_MS` 不給；手上沒道具 → `rand() % 3 + 1`；手上有道具 → 換成另外兩種之一（item 一定改變，手把才會嗶）；種子在 `game_on_race_start()` 用 `srand(TMR0L ^ (uint16_t)millis())`。
 - 用道具：加速 → `effects_start(FXF_BOOST)`；香蕉／混亂 → `attacks_sent` +1、`last_attack = item`；用完 item = NONE。
@@ -415,6 +417,7 @@ void audio_volume(uint8_t v);                 /* 0–30，指令 0x06 */
 | `FXF_CHAOS` | 紫 4 Hz 閃 | 嗶 3 聲 |
 | `FXF_BOOST` | 綠 8 Hz 閃 | 嗶 1 聲 |
 | 持有道具 | `ITEM_COLOR(item)` 恆亮 | 拿到時嗶 1 聲 |
+| 依序通過檢查點（`cp_passed` 改變） | 不影響燈號 | 嗶 2 聲 |
 | 倒數中 | 紅恆亮 | — |
 | 比賽中無道具 | 熄滅 | — |
 | 待機或結束 | 藍恆亮 | — |
