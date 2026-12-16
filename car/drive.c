@@ -3,8 +3,9 @@
  */
 #include "drive.h"
 #include "protocol.h"
-/* Car 2 going straight: right wheel -4 %, and -5 % on one step out of 4 (average -4.25 %). */
-#define CAR2_STRAIGHT_RIGHT_TRIM   (-4)
+/* Car 2 only: left wheel -2 % always; going straight, right wheel -0/-1/-2/-3 % in turn (average -1.5 %). */
+#define CAR2_LEFT_TRIM             (-2)
+#define CAR2_STRAIGHT_RIGHT_TRIM   (0)
 #define CAR2_STRAIGHT_TRIM_STEPS   4u
 /* Steering scale in %: 100 = full, 80 = handset -100..+100 becomes -80..+80. */
 #ifndef DRIVE_STEER_PCT
@@ -171,15 +172,17 @@ void drive_task(void)
                (unsigned)(left_level < 0 ? -left_level : left_level),
                (unsigned)(right_level < 0 ? -right_level : right_level));
     } else {
+        int trim_l = DRIVE_TRIM_L;
         int trim_r = DRIVE_TRIM_R;
 #if NODE_ID == NODE_CAR2
+        trim_l += CAR2_LEFT_TRIM;
         static uint8_t trim_step;
         if (left_goal == right_goal && left_goal != 0 && left_level == right_level) {
             trim_step = (uint8_t)((trim_step + 1u) % CAR2_STRAIGHT_TRIM_STEPS);
-            trim_r += CAR2_STRAIGHT_RIGHT_TRIM - (trim_step == 0);
+            trim_r += CAR2_STRAIGHT_RIGHT_TRIM - (trim_step);
         }
 #endif
-        output(left_level, right_level, magnitude(left_level, DRIVE_TRIM_L),
+        output(left_level, right_level, magnitude(left_level, trim_l),
                magnitude(right_level, trim_r));
     }
     PIN_STBY = left_level != 0 || right_level != 0;
