@@ -55,6 +55,7 @@ static void print_state(void)
     } else {
         say("NEXT=CP%u ", (unsigned)(cp - ZONE_CP1 + 1));
     }
+    say("CPS=%u ", (unsigned)game_cp_passed());   /* v4：依序過檢查點的累計次數，變了手把嗶 2 聲 */
     say("LAP=%u ITEM=%s ATTACKS_SENT=%u LAST=%s FX=%02X%s\n",
                (unsigned)game_lap(), item_name((uint8_t)game_item()), (unsigned)game_attacks_sent(),
                item_name(game_last_attack()), (unsigned)game_fx_flags(),

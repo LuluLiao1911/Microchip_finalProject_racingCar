@@ -19,6 +19,7 @@ static uint8_t  g_attacks_sent; /* 一直累加，只有 game_reset() 歸零（P
 static uint8_t  g_last_attack;  /* ITEM_BANANA 或 ITEM_CHAOS；還沒丟過是 ITEM_NONE */
 static uint8_t  g_last_seq;     /* 最近套用過的 attack_seq；0 = 這場還沒被打 */
 static uint8_t  g_new_item;     /* 剛拿到道具，等 S3 讀走 */
+static uint8_t  g_cp_passed;    /* 依序通過檢查點的累計次數，只有 game_reset() 歸零（P5） */
 static uint32_t g_t_lap;        /* 開跑或上次算圈的時間 */
 static uint32_t g_t_item;       /* 上次拿到道具的時間 */
 
@@ -32,6 +33,7 @@ void game_reset(void)
     g_last_attack = ITEM_NONE;
     g_last_seq = 0;
     g_new_item = 0;
+    g_cp_passed = 0;
     effects_start(0);           /* 清除全部效果 */
 }
 
@@ -87,6 +89,7 @@ void game_on_zone(zone_t z)
     } else if (z >= ZONE_CP1 && z < ZONE_CP1 + CHECKPOINT_COUNT) {
         if (z == g_next_cp) {   /* 順序不對就忽略，要回頭補過 */
             g_next_cp++;
+            g_cp_passed++;      /* 手把看到改變就嗶 2 聲 */
         }
     } else if (z == ZONE_TRAP) {
         effects_start(FXF_SPIN);    /* 和香蕉一樣打轉 FX_SPIN_MS */
@@ -161,6 +164,11 @@ uint8_t game_last_attack(void)
 uint8_t game_fx_flags(void)
 {
     return effects_flags();     /* FXF_LINK_LOST 由 S3 自己加 */
+}
+
+uint8_t game_cp_passed(void)
+{
+    return g_cp_passed;
 }
 
 uint8_t game_new_item_event(void)

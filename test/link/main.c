@@ -329,6 +329,7 @@ static void refresh_ack(uint8_t pipe)
         s.fx_flags = f_fx;
         s.lap = f_lap;
         s.race_state = f_state;
+        s.cp_passed = 0;
         nrf_set_ack(pipe, &s, sizeof s);
     } else {
         car_report_t r;

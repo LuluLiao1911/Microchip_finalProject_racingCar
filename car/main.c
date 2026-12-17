@@ -186,6 +186,7 @@ static void queue_status(uint8_t pickup) /* pipe 1: car -> handset */
     }
     s.lap = game_lap();
     s.race_state = state;
+    s.cp_passed = game_cp_passed();
     nrf_set_ack(RF_PIPE_CTRL, &s, sizeof s);
 }
 

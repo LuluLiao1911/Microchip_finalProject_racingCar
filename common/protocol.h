@@ -1,11 +1,11 @@
-/* common/protocol.h  PIC Kart 通訊協定 v3 —— 所有欄位都是 1 byte
+/* common/protocol.h  PIC Kart 通訊協定 v4 —— 所有欄位都是 1 byte
  * 負責人：A。修改必須走 P2 流程（Issue → PR → 相關人同意 → PROTO_VERSION +1 → 全部節點重燒）。
  */
 #ifndef PROTOCOL_H
 #define PROTOCOL_H
 #include <stdint.h>
 
-#define PROTO_VERSION        3
+#define PROTO_VERSION        4
 
 #define NODE_CAR1            1
 #define NODE_CAR2            2
@@ -88,6 +88,7 @@ typedef struct {               /* 車 → 手把（pipe 1 ACK payload） */
     uint8_t fx_flags;          /* FXF_* */
     uint8_t lap;               /* 0..RACE_LAPS */
     uint8_t race_state;        /* race_state_t */
+    uint8_t cp_passed;         /* 這場累計依序通過的檢查點次數；手把看到改變就嗶 2 聲（v4） */
 } car_status_t;
 
 typedef struct {               /* 裁判台 → 車（pipe 2），每台 50 ms */
