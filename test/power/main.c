@@ -26,7 +26,7 @@ int main(void)
     system_init();
     motors_off();
     //
-    // ????? RA5 ???? 1.5 ?????????
+    // Blink the RA5 status LED for 1.5 seconds at power-on.
     for (uint8_t i = 0; i < 6; ++i) {
         PIN_LED_STATUS = !PIN_LED_STATUS;
         __delay_ms(250);
