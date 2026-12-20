@@ -1,8 +1,8 @@
-/* car/effects.c  負責人：C（S4）—— 道具效果：加速、打轉、混亂
- * 規格：手冊 S4 第 6、7 節。不碰硬體，只用 millis() 計時、只改呼叫者傳進來的控制值。
+/* car/effects.c  Owner: C (S4) -- item effects: boost, spin, chaos
+ * Spec: manual S4, sections 6 and 7. Never touches hardware; only uses millis() for timing and only changes the control values passed in by the caller.
  *
- *   FXF_BOOST  FX_BOOST_MS  *pwm_cap = PWM_CAP_BOOST（可以和混亂同時存在）
- *   FXF_SPIN   FX_SPIN_MS   throttle = 0、steer = +100，蓋過其他效果
+ *   FXF_BOOST  FX_BOOST_MS  *pwm_cap = PWM_CAP_BOOST (can be active together with chaos)
+ *   FXF_SPIN   FX_SPIN_MS   throttle = 0, steer = +100, overrides the other effects
  *   FXF_CHAOS  FX_CHAOS_MS  steer = -steer
  */
 #include "effects.h"
@@ -11,7 +11,7 @@
 #include "../common/system.h"
 
 #define FX_COUNT    3
-#define STEER_SPIN  100     /* 手冊 S4：打轉時 steer = +100（右轉到底），和 ctrl_pkt_t 的範圍上限相同 */
+#define STEER_SPIN  100     /* manual S4: steer = +100 (full right) while spinning, same as the range limit in ctrl_pkt_t */
 
 static const uint8_t  FX_BIT[FX_COUNT] = { FXF_BOOST, FXF_SPIN, FXF_CHAOS };
 static const uint16_t FX_DUR[FX_COUNT] = { FX_BOOST_MS, FX_SPIN_MS, FX_CHAOS_MS };
@@ -31,7 +31,7 @@ void effects_start(uint8_t fx)
     for (i = 0; i < FX_COUNT; i++) {
         if (fx & FX_BIT[i]) {
             g_flags |= FX_BIT[i];
-            g_t0[i] = now;          /* 同一種重複觸發 → 從現在重新計時 */
+            g_t0[i] = now;          /* same effect triggered again -> restart its timer from now */
         }
     }
 }
@@ -57,7 +57,7 @@ void effects_apply(int8_t *throttle, int8_t *steer, uint8_t *pwm_cap)
     if (g_flags & FXF_SPIN) {
         *throttle = 0;
         *steer = STEER_SPIN;
-        return;                     /* 打轉蓋過混亂與加速 */
+        return;                     /* spin overrides chaos and boost */
     }
     if (g_flags & FXF_CHAOS) {
         *steer = (*steer == INT8_MIN) ? INT8_MAX : (int8_t)(-*steer);

@@ -1,8 +1,8 @@
-/* test/rf/main.c  RF 無線板（H2）與 nRF 驅動（S2）的基本測試，對應手冊的 test/rf。
- * UART 9600 8N1，每行一個指令，按 Enter 執行：
- *   r 寫讀 CONFIG、RF_CH 並比對   s 印 STATUS   t 送 1 包   tN 每 20 ms 送一包、共 N 包
- *   x 接收模式（每秒印累計包數）   cN 改到頻道 N   ? 說明
- * 頻道與位址取自 protocol.h；nRF 暫存器位址與設定值取自 nrf24.h（NRF_REG_*、NRF_CFG_*）。
+/* test/rf/main.c  Basic test for the RF board (H2) and the nRF driver (S2); corresponds to test/rf in the manual.
+ * UART 9600 8N1, one command per line, press Enter to run it:
+ *   r write, read back and compare CONFIG and RF_CH   s print STATUS   t send 1 packet   tN send one packet every 20 ms, N packets in total
+ *   x receive mode (prints the running packet count every second)   cN change to channel N   ? help
+ * Channels and addresses come from protocol.h; nRF register addresses and settings come from nrf24.h (NRF_REG_*, NRF_CFG_*).
  */
 #include "system.h"
 #include "pins.h"
@@ -135,7 +135,7 @@ static void cmd_help(void)
     dbg_printf("r regs  s status  t send1  tN burst  x rx  cN channel(0-%d)\n", NRF_CH_MAX);
 }
 
-/* 回傳 -1 表示沒有數字或格式不對 */
+/* Returns -1 if there is no number or the format is wrong */
 static int32_t parse_num(const char *s)
 {
     uint32_t v = 0;

@@ -1,11 +1,11 @@
-/* test/rfid/main.c  H3 RFID 讀頭（car/rfid.c、car/zones.c）的終端機測試，對應手冊的 test/rfid。
- * 負責人：C。硬體：自己的 H1 ＋ RF-C1（J7 接 RC522）＋ USB 轉 TTL。UART 9600 8N1，按一個鍵就執行：
- *   v 印 RC522 版本（驗證 1）
- *   u 讀一次卡，印 UID、zone、可以貼進 zones.c 的一行（驗證 2、7）
- *   d 連讀 10 次，印讀到幾次（驗證 3 讀距表）
- *   c 開／關連續模式：每 RFID_POLL_MS 呼叫 rfid_poll()，剛進入格子時印 ZONE xxx（驗證 4、5、7）
- *   m 印連續模式下 rfid_poll() 的最長執行時間，沒卡／有卡分開（驗證 6），印完歸零
- *   ? 說明
+/* test/rfid/main.c  Terminal test for the H3 RFID reader (car/rfid.c, car/zones.c); corresponds to test/rfid in the manual.
+ * Owner: C. Hardware: own H1 + RF-C1 (RC522 on J7) + a USB-to-TTL adapter. UART 9600 8N1, runs on a single key press:
+ *   v print the RC522 version (verification 1)
+ *   u read a card once; print the UID, the zone and a line that can be pasted into zones.c (verifications 2, 7)
+ *   d read 10 times in a row and print how many reads succeeded (read-distance table of verification 3)
+ *   c turn continuous mode on/off: call rfid_poll() every RFID_POLL_MS and print ZONE xxx when a zone is just entered (verifications 4, 5, 7)
+ *   m print the longest rfid_poll() run time in continuous mode, separately for no card / card present (verification 6), then reset it
+ *   ? help
  */
 #include "system.h"
 #include "pins.h"
@@ -13,21 +13,21 @@
 #include "../../car/rfid.h"
 #include "../../car/zones.h"
 
-uint8_t rfid_read_raw(uint8_t uid[4]);  /* car/rfid.c 內部函式，只給測試用，不在 rfid.h 裡 */
+uint8_t rfid_read_raw(uint8_t uid[4]);  /* internal function of car/rfid.c, only for tests, not in rfid.h */
 
 #define LED_HALF_MS     500
-#define READ_TIMES      10      /* 手冊 H3 驗證 2、3：每張卡／每個距離 10 次 */
+#define READ_TIMES      10      /* manual H3, verifications 2 and 3: 10 times per card / per distance */
 #define UID_LEN         4
-#define TMR0_START      6       /* CLAUDE.md 第 5 節：每次中斷 TMR0L += 6，數 250 下 = 1 ms */
-#define TMR0_TICK_US    4       /* 32 MHz / 4 / 預除 32 = 250 kHz → 4 µs */
+#define TMR0_START      6       /* CLAUDE.md section 5: TMR0L += 6 on every interrupt, 250 counts = 1 ms */
+#define TMR0_TICK_US    4       /* 32 MHz / 4 / prescaler 32 = 250 kHz -> 4 us */
 #define US_PER_MS       1000u
 #define VER_A           0x91
 #define VER_B           0x92
-#define VER_CLONE       0x82    /* 相容晶片（非 NXP 原廠），2026-12-12 實測可正常讀卡 */
+#define VER_CLONE       0x82    /* compatible chip (not original NXP); tested on 2026-12-12, reads cards normally */
 
-/* 依 zone_t 的值排列（協定 v2：0–7） */
+/* ordered by zone_t value (protocol v2: 0-7) */
 static const char *const ZONE_NAME[] = { "NONE", "FINISH", "ITEMBOX", "TRAP", "CP1", "CP2", "CP3", "CP4" };
-/* ZONE_CARDS 的順序（卡片背面的編號），見 car/zones.c */
+/* order of ZONE_CARDS (labels on the back of the cards), see car/zones.c */
 static const char *const CARD_NAME[ZONE_CARD_COUNT] = {
     "F-1", "F-2", "F-3", "F-4", "CP1-1", "CP1-2", "CP1-3", "CP1-4", "CP2-1", "CP2-2", "CP2-3",
     "I-A", "I-B", "T-1"
@@ -45,7 +45,7 @@ static uint8_t  unk_uid[UID_LEN];
 static uint32_t unk_ms;
 static uint8_t  unk_shown;
 
-/* 微秒時間：millis() ＋ TMR0L 已經數了幾下。用來量 rfid_poll() 的時間（只有測試用） */
+/* Time in microseconds: millis() + how far TMR0L has counted. Used to time rfid_poll() (tests only) */
 static uint32_t now_us(void)
 {
     uint32_t ms;
@@ -127,7 +127,7 @@ static void cmd_max(void)
     max_us_nocard = max_us_card = 0;
 }
 
-/* 不在表上的卡：同一張卡在手上不放也只印一次 */
+/* Cards not in the table: the same card held in place is only printed once */
 static void report_unknown(const uint8_t uid[UID_LEN], uint32_t now)
 {
     uint8_t same = unk_shown && unk_uid[0] == uid[0] && unk_uid[1] == uid[1] &&

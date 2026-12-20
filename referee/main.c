@@ -1,6 +1,6 @@
-/* referee/main.c  負責人：A（S6），MPLAB X configuration：ref（NODE_ID=5）
- * 正式版：DEBUG=0、REF_STUB=0（UART 接 DFPlayer，LCD、起跑燈、音效走真的驅動）。
- * 在家驗證：DEBUG=1、REF_STUB=1，LCD、燈、音效改印到終端機，終端機送 s 當開始鍵。 */
+/* referee/main.c  Owner: A (S6), MPLAB X configuration: ref (NODE_ID=5)
+ * Release build: DEBUG=0, REF_STUB=0 (UART connects to the DFPlayer; LCD, start lights and sound use the real drivers).
+ * Testing at home: DEBUG=1, REF_STUB=1; LCD, lights and sound are printed to the terminal instead, and sending s from the terminal acts as the start button. */
 #include <stdint.h>
 #include <string.h>
 #include "../common/system.h"
@@ -15,36 +15,36 @@
 #define REF_STUB 0
 #endif
 #if NODE_ID != NODE_REF
-#error "referee/main.c 只能用 NODE_ID=5（ref configuration）"
+#error "referee/main.c only works with NODE_ID=5 (ref configuration)"
 #endif
 #if REF_STUB && !DEBUG
-#error "REF_STUB=1 要用終端機，請同時 DEBUG=1"
+#error "REF_STUB=1 needs the terminal, so also set DEBUG=1"
 #endif
 #if !REF_STUB && DEBUG
-#error "正式版 DEBUG=0：UART 接 DFPlayer"
+#error "Release build needs DEBUG=0: the UART is connected to the DFPlayer"
 #endif
 #if RACE_LAPS > 9
-#error "LCD 圈數只留一格，RACE_LAPS 不能超過 9"
+#error "The LCD has only one digit for the lap count, so RACE_LAPS must not exceed 9"
 #endif
 
 #define LCD_REFRESH_MS  200u
-#define LED_OK_MS       500u        /* 狀態燈：RF 正常 1 Hz 閃，RF 自我檢查失敗 4 Hz 閃 */
+#define LED_OK_MS       500u        /* status LED: 1 Hz blink if RF is OK, 4 Hz blink if the RF self-test failed */
 #define LED_FAIL_MS     125u
 
 static const uint8_t car_channel[2] = { RF_CH_CAR1, RF_CH_CAR2 };
-/* 倒數 n（3、2、1）要亮的紅燈；索引 0 不用 */
+/* red lights to turn on for countdown n (3, 2, 1); index 0 is unused */
 static const uint8_t count_lights[4] = {
     0, LIGHT_RED1 | LIGHT_RED2 | LIGHT_RED3, LIGHT_RED1 | LIGHT_RED2, LIGHT_RED1
 };
 
 static uint8_t state, race_id, countdown, winner, lcd_force, lcd_pending, next_car;
 static uint8_t lap[2], attack_seq[2], attack_item[2], last_seen[2], linked[2];
-static uint8_t last_item[2];                        /* 上次回報的道具，從沒有變有就播 SND_ITEM */
+static uint8_t last_item[2];                        /* item in the last report; play SND_ITEM when it goes from none to some */
 static uint8_t sent[2], acked[2];
 static uint32_t last_ok[2], t_step, t_start, t_end, t_btn, t_poll, t_lcd;
 static char rows[2][17];
 
-/* ---- 畫面、燈、音效：正式版走驅動，REF_STUB 版印到終端機 ---- */
+/* ---- Display, lights, sound: the release build uses the drivers, the REF_STUB build prints to the terminal ---- */
 #if !REF_STUB
 
 static void ui_init(void) { lcd_init(); lights_init(); audio_init(); }
@@ -58,7 +58,7 @@ static void ui_sound(uint8_t snd) { audio_play(snd); }
 #define PEND_ROW0   0x02
 #define PEND_ROW1   0x04
 #define PEND_STAT   0x08
-#define QUEUE_ROOM  60u             /* UART 傳送緩衝 64 bytes，估計塞不下就先等 */
+#define QUEUE_ROOM  60u             /* the UART transmit buffer is 64 bytes; wait if the text is not expected to fit */
 static char shadow[2][17];
 static uint8_t dbg_pend, shown_mask, snd_q[4], snd_n;
 static uint16_t backlog;
@@ -75,14 +75,14 @@ static void ui_lcd(uint8_t row, const char *s)
 static void ui_lights(uint8_t mask) { shown_mask = mask; dbg_pend |= PEND_LIGHTS; }
 static void ui_sound(uint8_t snd) { if (snd_n < sizeof snd_q) { snd_q[snd_n++] = snd; } }
 
-/* 每圈最多印一行；用估計的 UART 剩餘量避免緩衝塞滿而掉字 */
+/* Print at most one line per loop; use the estimated free UART space to avoid losing characters when the buffer is full */
 static void stub_task(uint32_t now)
 {
     uint32_t el = now - t_bl;
     uint8_t i;
 
     t_bl = now;
-    el -= el / 10u;                 /* 9600 baud ≈ 0.96 byte/ms，保守用 0.9 */
+    el -= el / 10u;                 /* 9600 baud ~= 0.96 byte/ms, use 0.9 to be safe */
     backlog = (el >= backlog) ? 0 : (uint16_t)(backlog - el);
     if ((uint32_t)(now - t_stat) >= 1000u) {
         t_stat += 1000u;
@@ -117,7 +117,7 @@ static void stub_task(uint32_t now)
 
 #endif
 
-/* ---- LCD 畫面（手冊 S6 第 5 節）：每次寫滿 16 字覆蓋，不用 lcd_clear() ---- */
+/* ---- LCD display (manual S6, section 5): always overwrite all 16 characters, never use lcd_clear() ---- */
 static char digit(uint8_t v) { return (char)('0' + (v > 9u ? 9u : v)); }
 
 static void put_text(char *row, uint8_t col, const char *s)
@@ -180,7 +180,7 @@ static void build_rows(uint32_t now)
     }
 }
 
-/* ---- 狀態轉換：燈與音效只在這一刻觸發一次 ---- */
+/* ---- State transitions: lights and sound are triggered once, only at this moment ---- */
 static void enter_idle(void)
 {
     state = RACE_IDLE;
@@ -253,7 +253,7 @@ static void countdown_task(uint32_t now)
     }
 }
 
-/* ---- 無線：輪流問兩台車，收回報，轉發攻擊 ---- */
+/* ---- Wireless: poll the two cars in turn, collect reports, forward attacks ---- */
 static void poll_car(uint8_t i, uint32_t now)
 {
     ref_cmd_t cmd;
@@ -278,7 +278,7 @@ static void poll_car(uint8_t i, uint32_t now)
         linked[i] = 1;
         lcd_force = 1;
     }
-    if (rep.race_id != race_id) {                   /* 不是這一場的回報，圈數與攻擊都不採用 */
+    if (rep.race_id != race_id) {                   /* report is not from this race: ignore both its laps and its attacks */
         return;
     }
     if ((state == RACE_COUNTDOWN || state == RACE_RUNNING) && lap[i] != rep.lap) {
@@ -286,10 +286,10 @@ static void poll_car(uint8_t i, uint32_t now)
         lcd_force = 1;
     }
     if (state == RACE_RUNNING && rep.item != ITEM_NONE && rep.item != last_item[i]) {
-        ui_sound(SND_ITEM);                         /* 拿到道具 */
+        ui_sound(SND_ITEM);                         /* got an item */
     }
     last_item[i] = rep.item;
-    if (rep.attacks_sent != last_seen[i]) {         /* 和上次不同就轉發給對手一次 */
+    if (rep.attacks_sent != last_seen[i]) {         /* differs from last time: forward it to the opponent once */
         last_seen[i] = rep.attacks_sent;
         if (rep.last_attack == ITEM_BANANA || rep.last_attack == ITEM_CHAOS) {
             attack_seq[other] = (attack_seq[other] == 255u) ? 1u : (uint8_t)(attack_seq[other] + 1u);
@@ -318,7 +318,7 @@ void main(void)
     t_poll = t_lcd = t_led = now;
 #if REF_STUB
     t_stat = t_bl = now;
-    backlog = 22u;                                  /* 剛印的 SELFTEST 還在 UART 緩衝裡 */
+    backlog = 22u;                                  /* the SELFTEST line just printed is still in the UART buffer */
 #endif
     g_in1_edge = 0;
     enter_idle();
@@ -327,7 +327,7 @@ void main(void)
         now = millis();
         busy = 0;
 
-        if (g_in1_edge) {                           /* 開始鍵：防彈跳在這裡做 */
+        if (g_in1_edge) {                           /* start button: debounced here */
             g_in1_edge = 0;
             if ((uint32_t)(now - t_btn) >= BTN_DEBOUNCE_MS) {
                 t_btn = now;
@@ -348,7 +348,7 @@ void main(void)
         if ((uint32_t)(now - t_poll) >= REF_POLL_PERIOD_MS) {
             t_poll += REF_POLL_PERIOD_MS;
             if ((uint32_t)(now - t_poll) >= REF_POLL_PERIOD_MS) {
-                t_poll = now;                       /* 落後超過一個週期就重新對時 */
+                t_poll = now;                       /* more than one period behind: resynchronize */
             }
             poll_car(next_car, now);
             next_car ^= 1u;
@@ -361,7 +361,7 @@ void main(void)
             }
         }
 
-        if (!busy) {                                /* 每圈最多寫一行 LCD（≤ 2 ms） */
+        if (!busy) {                                /* write at most one LCD line per loop (<= 2 ms) */
             if (lcd_force || (uint32_t)(now - t_lcd) >= LCD_REFRESH_MS) {
                 lcd_force = 0;
                 t_lcd = now;

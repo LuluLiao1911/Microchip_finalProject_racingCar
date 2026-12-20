@@ -1,4 +1,4 @@
-/* referee/lights.h  負責人：D（H9）。API 簽名屬於協定，修改要走 P2 流程。規格見手冊 H9 第 6 節 */
+/* referee/lights.h  Owner: D (H9). The API signatures are part of the protocol; changes must follow the P2 process. Spec: manual H9, section 6 */
 #ifndef REFEREE_LIGHTS_H
 #define REFEREE_LIGHTS_H
 #include <stdint.h>

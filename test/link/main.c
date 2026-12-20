@@ -1,11 +1,11 @@
-/* test/link/main.c  LINK（S2）的雙板測試與假車，對應手冊的 test/link。
- * 角色由 NODE_ID 決定：1、2 = 車（PRX，可當假車）；3、4 = 手把（PTX，送 ctrl_pkt_t）；5 = 裁判台（PTX，送 ref_cmd_t）。
- * UART 9600 8N1，每行一個指令，按 Enter 執行。
- *   PTX：g 或 gN 每個週期送一包、共 N 包（g = 3000 包）  v 開關每筆 ACK 顯示  q 停止  cN 改頻道
- *   PRX：m 切換 ACK 內容（echo：把收到的 seq 放進下一筆 ACK；car：假車的 car_status_t、car_report_t）
- *        lN 圈數  iN 道具  fN fx_flags  sN race_state  a 或 aN 攻擊次數 +1（N = 攻擊道具，預設香蕉）
- *        z 狀態與統計歸零  p 印狀態  cN 改頻道
- * echo 模式的 ACK 是測試專用格式 echo_ack_t，不是協定封包。
+/* test/link/main.c  Two-board test and fake car for LINK (S2); corresponds to test/link in the manual.
+ * The role is set by NODE_ID: 1, 2 = car (PRX, can act as a fake car); 3, 4 = handset (PTX, sends ctrl_pkt_t); 5 = referee (PTX, sends ref_cmd_t).
+ * UART 9600 8N1, one command per line, press Enter to run it.
+ *   PTX: g or gN sends one packet per period, N packets in total (g = 3000 packets)  v toggles printing of every ACK  q stop  cN change channel
+ *   PRX: m switches the ACK content (echo: puts the received seq into the next ACK; car: car_status_t and car_report_t of a fake car)
+ *        lN laps  iN item  fN fx_flags  sN race_state  a or aN attack count +1 (N = attack item, default banana)
+ *        z reset state and statistics  p print state  cN change channel
+ * The ACK in echo mode uses the test-only format echo_ack_t, not a protocol packet.
  */
 #include "system.h"
 #include "pins.h"
@@ -23,7 +23,7 @@
 #elif NODE_ID == NODE_REF
 #define NODE_NAME "REF"
 #else
-#error "NODE_ID 必須是 1 到 5"
+#error "NODE_ID must be 1 to 5"
 #endif
 
 #if NODE_ID == NODE_CAR1 || NODE_ID == NODE_CAR2
@@ -48,7 +48,7 @@
 
 typedef struct {
     uint8_t type;               /* PKT_CAR_STATUS */
-    uint8_t seq;                /* 上一包收到的 seq（裁判台角色用 attack_seq） */
+    uint8_t seq;                /* seq received in the previous packet (attack_seq for the referee role) */
     uint8_t pipe;
 } echo_ack_t;
 

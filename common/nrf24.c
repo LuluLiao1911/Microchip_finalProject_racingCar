@@ -1,5 +1,5 @@
-/* common/nrf24.c  nRF24L01+ 驅動（負責人：A，S2）
- * 全部函式只能在主迴圈呼叫；頻道、位址取自 protocol.h，暫存器位址與設定值取自 nrf24.h，腳位取自 pins.h。
+/* common/nrf24.c  nRF24L01+ driver (owner: A, S2)
+ * All functions may only be called from the main loop; channels and addresses come from protocol.h, register addresses and settings from nrf24.h, pins from pins.h.
  */
 #include "nrf24.h"
 #include "system.h"
@@ -18,23 +18,23 @@
 #define REG_MASK            0x1F
 
 #define ST_TX_FULL          0x01
-#define ST_RX_P_NO          0x0E        /* STATUS bit 3:1；111 = RX FIFO 空 */
+#define ST_RX_P_NO          0x0E        /* STATUS bit 3:1; 111 = RX FIFO empty */
 #define ST_MAX_RT           0x10
 #define ST_TX_DS            0x20
-#define ST_CLEAR_ALL        0x70        /* RX_DR、TX_DS、MAX_RT */
+#define ST_CLEAR_ALL        0x70        /* RX_DR, TX_DS, MAX_RT */
 
 #define NRF_MAX_PAYLOAD     32
 #define NRF_RX_DEPTH        3
 #define NRF_ACK_PIPES       2
-#define NRF_POWERUP_MS      100         /* 上電重置 */
-#define NRF_PWRUP_MS        5           /* PWR_UP 到待機 */
-#define NRF_CE_PULSE_US     15          /* CE 高電位 ≥ 10 µs */
+#define NRF_POWERUP_MS      100         /* power-on reset */
+#define NRF_PWRUP_MS        5           /* PWR_UP to standby */
+#define NRF_CE_PULSE_US     15          /* CE high for >= 10 us */
 #define NRF_SEND_TIMEOUT_MS 5
 
-static uint8_t s_ack[NRF_ACK_PIPES][NRF_MAX_PAYLOAD];   /* 每條 pipe 最近一筆 ACK payload */
+static uint8_t s_ack[NRF_ACK_PIPES][NRF_MAX_PAYLOAD];   /* latest ACK payload of each pipe */
 static uint8_t s_ack_len[NRF_ACK_PIPES];
 
-static uint8_t cmd(uint8_t c)           /* 回傳 STATUS */
+static uint8_t cmd(uint8_t c)           /* returns STATUS */
 {
     uint8_t st;
 
@@ -64,7 +64,7 @@ static uint8_t rx_empty(uint8_t st)
     return (uint8_t)((st & ST_RX_P_NO) == ST_RX_P_NO);
 }
 
-static uint8_t rx_pop(uint8_t *buf)     /* 讀出最舊一包，回傳長度；長度異常就清掉 RX FIFO 並回傳 0 */
+static uint8_t rx_pop(uint8_t *buf)     /* Reads the oldest packet and returns its length; on an invalid length, flushes the RX FIFO and returns 0 */
 {
     uint8_t w, i;
 
@@ -100,7 +100,7 @@ static void init_common(uint8_t channel)
     nrf_write_reg(NRF_REG_SETUP_RETR, NRF_SETUP_RETR);
     nrf_write_reg(NRF_REG_RF_CH, channel);
     nrf_write_reg(NRF_REG_RF_SETUP, NRF_RF_SETUP);
-    nrf_write_reg(NRF_REG_FEATURE, NRF_FEATURE);    /* 要比 DYNPD 先設 */
+    nrf_write_reg(NRF_REG_FEATURE, NRF_FEATURE);    /* must be set before DYNPD */
 }
 
 static void init_finish(uint8_t config)
@@ -108,7 +108,7 @@ static void init_finish(uint8_t config)
     cmd(CMD_FLUSH_TX);
     cmd(CMD_FLUSH_RX);
     nrf_write_reg(NRF_REG_STATUS, ST_CLEAR_ALL);
-    nrf_write_reg(NRF_REG_CONFIG, config);          /* 最後才 PWR_UP */
+    nrf_write_reg(NRF_REG_CONFIG, config);          /* PWR_UP comes last */
     __delay_ms(NRF_PWRUP_MS);
     g_nrf_irq = 0;
 }
@@ -130,7 +130,7 @@ void nrf_init_prx(uint8_t channel)
 
     init_common(channel);
     write_buf(CMD_W_REGISTER | NRF_REG_RX_ADDR_P1, addr_ctrl, RF_ADDR_LEN);
-    nrf_write_reg(NRF_REG_RX_ADDR_P2, addr_ref[0]);     /* pipe 2 只有最低 byte 不同 */
+    nrf_write_reg(NRF_REG_RX_ADDR_P2, addr_ref[0]);     /* pipe 2 differs only in the lowest byte */
     nrf_write_reg(NRF_REG_EN_RXADDR, NRF_EN_RXADDR_PRX);
     nrf_write_reg(NRF_REG_DYNPD, NRF_DYNPD_PRX);
     s_ack_len[0] = 0;
@@ -143,7 +143,7 @@ void nrf_set_channel(uint8_t channel)
 {
     uint8_t ce = PIN_NRF_CE;
 
-    PIN_NRF_CE = 0;                     /* 換頻道前 CE 要是低電位 */
+    PIN_NRF_CE = 0;                     /* CE must be low before changing the channel */
     nrf_write_reg(NRF_REG_RF_CH, channel);
     PIN_NRF_CE = (ce != 0);
 }
@@ -181,7 +181,7 @@ uint8_t nrf_send(const void *pkt, uint8_t len, void *ack, uint8_t *ack_len)
     }
 
     if (res == NRF_OK && ack != 0) {
-        while (!rx_empty(st) && n < NRF_RX_DEPTH) {     /* 留最新一筆 */
+        while (!rx_empty(st) && n < NRF_RX_DEPTH) {     /* keep the latest packet */
             uint8_t w = rx_pop((uint8_t *)ack);
             if (ack_len != 0) {
                 *ack_len = w;
@@ -233,7 +233,7 @@ void nrf_set_ack(uint8_t pipe, const void *pkt, uint8_t len)
     }
     s_ack_len[idx] = len;
 
-    if (status() & ST_TX_FULL) {        /* 不該發生：清空後兩條 pipe 各重放一筆 */
+    if (status() & ST_TX_FULL) {        /* should not happen: flush, then reload one payload for each of the two pipes */
         cmd(CMD_FLUSH_TX);
         for (idx = 0; idx < NRF_ACK_PIPES; idx++) {
             if (s_ack_len[idx] != 0) {
@@ -247,10 +247,10 @@ void nrf_set_ack(uint8_t pipe, const void *pkt, uint8_t len)
 
 void nrf_clear_irq(void)
 {
-    g_nrf_irq = 0;                      /* 先清旗標再清 STATUS，新事件才不會被吃掉 */
+    g_nrf_irq = 0;                      /* clear the flag before STATUS so that new events are not lost */
     nrf_write_reg(NRF_REG_STATUS, ST_CLEAR_ALL);
     if (!rx_empty(status())) {
-        g_nrf_irq = 1;                  /* FIFO 還有封包，IRQ 腳不會再有新的下降緣 */
+        g_nrf_irq = 1;                  /* packets remain in the FIFO, so the IRQ pin will not produce another falling edge */
     }
 }
 
