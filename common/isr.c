@@ -1,5 +1,5 @@
-/* common/isr.c  全專案唯一的中斷函式（負責人：A，S1）
- * 只能設旗標、累加計數、搬 UART 緩衝；不呼叫其他模組的函式（P4）。
+/* common/isr.c  The only interrupt function in the whole project (owner: A, S1)
+ * It may only set flags, accumulate counters and move UART buffer data; it never calls functions of other modules (P4).
  */
 #include "system.h"
 #include "system_priv.h"
@@ -17,7 +17,7 @@ void __interrupt() isr(void)
         g_ms++;
     }
     if (INTCONbits.RBIF) {
-        uint8_t irq = PIN_NRF_IRQ;          /* 讀 PORTB 才能結束不一致狀態 */
+        uint8_t irq = PIN_NRF_IRQ;          /* PORTB must be read to end the mismatch condition */
         INTCONbits.RBIF = 0;
         if (!irq) {
             g_nrf_irq = 1;

@@ -1,11 +1,11 @@
-/* car/zones.h  負責人：C（H3）。API 簽名屬於協定，修改要走 P2 流程。規格見手冊 H3 第 6 節 */
+/* car/zones.h  Owner: C (H3). The API signatures are part of the protocol; changes must follow the P2 process. Spec: manual H3, section 6 */
 #ifndef CAR_ZONES_H
 #define CAR_ZONES_H
 #include <stdint.h>
 #include "../common/protocol.h"
 
-typedef struct { uint8_t uid[4]; uint8_t zone; } zone_card_t;   /* zone 放 zone_t 的值 */
-#define ZONE_CARD_COUNT 14      /* 終點 4、CP1 4、CP2 3、道具格 2、陷阱 1（協定 v3，Issue #38） */
-extern const zone_card_t ZONE_CARDS[ZONE_CARD_COUNT];   /* 卡片 UID 表，H11 貼卡後由 C 填入 */
+typedef struct { uint8_t uid[4]; uint8_t zone; } zone_card_t;   /* zone holds a zone_t value */
+#define ZONE_CARD_COUNT 14      /* finish 4, CP1 4, CP2 3, item boxes 2, trap 1 (protocol v3, Issue #38) */
+extern const zone_card_t ZONE_CARDS[ZONE_CARD_COUNT];   /* card UID table, filled in by C after the H11 cards are placed */
 
 #endif

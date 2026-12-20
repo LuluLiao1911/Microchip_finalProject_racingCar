@@ -1,9 +1,9 @@
-/* test/core/main.c  核心板（H1）與共用韌體（S1）的測試程式，對應手冊的 test/core。
- * UART 9600 8N1，指令按一個鍵就執行（不用 Enter）：
- *   p 腳位掃描  a 印 ADC  b 量 adc_read、spi_xfer 平均時間  e 回音（Esc 離開）
- *   q 開關事件訊息  k 開關 J5-3 的 1 ms 方波  ? 說明
- * 編譯選項 BENCH=1：不跑指令，供 MPLAB X 模擬器 Stopwatch 量中斷與 dbg_printf。
- * 腳位掃描的 27 支腳來自 pins.h 的 PIN_SCAN_LIST，這個檔案沒有任何腳位數字。
+/* test/core/main.c  Test program for the core board (H1) and common firmware (S1); corresponds to test/core in the manual.
+ * UART 9600 8N1, each command runs on a single key press (no Enter needed):
+ *   p pin scan  a print ADC  b measure average adc_read and spi_xfer time  e echo (Esc to leave)
+ *   q toggle event messages  k toggle the 1 ms square wave on J5-3  ? help
+ * Build option BENCH=1: runs no commands; for measuring the interrupt and dbg_printf with the MPLAB X simulator Stopwatch.
+ * The 27 pins of the pin scan come from PIN_SCAN_LIST in pins.h; this file contains no pin numbers.
  */
 #include "system.h"
 #include "pins.h"

@@ -1,4 +1,4 @@
-/* controller/led.h  負責人：D（H8）。API 簽名屬於協定，修改要走 P2 流程。規格見手冊 H8 第 6 節 */
+/* controller/led.h  Owner: D (H8). The API signatures are part of the protocol; changes must follow the P2 process. Spec: manual H8, section 6 */
 #ifndef CONTROLLER_LED_H
 #define CONTROLLER_LED_H
 #include <stdint.h>

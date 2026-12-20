@@ -1,10 +1,10 @@
-/* test/game/main.c  S4 遊戲邏輯（car/game.c、car/effects.c）的終端機測試，對應手冊的 test/game。
- * 負責人：C。UART 9600 8N1，按一個鍵就執行（不用 Enter）：
- *   G 開跑   1–2 過檢查點 CP1–CP2   F 過終點   X 踩陷阱   I 道具格   U 道具鍵
- *   B 被香蕉打（seq+1）   C 被混亂打（seq+1）
- *   S 同一個 seq 再送 5 次   R 新的一場   T 拿道具 300 次統計   P 印目前狀態   ? 說明
- * 效果開始／結束時印 FX xxx ON/OFF t=…，ON 的同時印 effects_apply() 對測試輸入的改變。
- * 不需要車，只要 H1 ＋ USB 轉 TTL。
+/* test/game/main.c  Terminal test for the S4 game logic (car/game.c, car/effects.c); corresponds to test/game in the manual.
+ * Owner: C. UART 9600 8N1, runs on a single key press (no Enter needed):
+ *   G start race   1-2 pass checkpoint CP1-CP2   F cross finish   X hit trap   I item box   U item button
+ *   B hit by banana (seq+1)   C hit by chaos (seq+1)
+ *   S resend the same seq 5 times   R new race   T statistics over 300 item pickups   P print current state   ? help
+ * Prints FX xxx ON/OFF t=... when an effect starts/ends; on ON it also prints how effects_apply() changes the test input.
+ * No car needed, only H1 + a USB-to-TTL adapter.
  */
 #include <xc.h>
 #include "system.h"
@@ -13,24 +13,24 @@
 #include "../../car/game.h"
 #include "../../car/effects.h"
 
-uint8_t game_next_cp(void);     /* car/game.c 內部函式，只給測試用，不在 game.h 裡 */
+uint8_t game_next_cp(void);     /* internal function of car/game.c, only for tests, not in game.h */
 
-/* UART 傳送緩衝只有 64 bytes，滿了會丟字。每次印之前先等上一段送完（ISR 送完會關 TXIE），
- * 所以每個 say() 要 ≤ 64 字。會阻塞主迴圈幾十 ms，只給這支測試程式用。 */
+/* The UART transmit buffer is only 64 bytes and drops characters when full. Before each print, wait until the previous text has been sent (the ISR turns off TXIE when done),
+ * so each say() must be <= 64 characters. This blocks the main loop for tens of ms, so it is only for this test program. */
 #define say(...)        do { while (PIE1bits.TXIE) { } dbg_printf(__VA_ARGS__); } while (0)
 
 #define LED_HALF_MS     500
-#define STATS_ROUNDS    300     /* 手冊 S4 驗證 5 */
-#define STATS_REPORT    50      /* 每 50 輪印一次進度 */
-#define RESEND_TIMES    5       /* 手冊 S4 驗證 11 */
-#define DEMO_THROTTLE   50      /* 給 effects_apply() 的測試輸入 */
+#define STATS_ROUNDS    300     /* manual S4, verification 5 */
+#define STATS_REPORT    50      /* print progress every 50 rounds */
+#define RESEND_TIMES    5       /* manual S4, verification 11 */
+#define DEMO_THROTTLE   50      /* test input for effects_apply() */
 #define DEMO_STEER      40
 
 static const char *const ITEM_NAME[] = { "NONE", "BOOST", "BANANA", "CHAOS" };
 static const uint8_t FX_BIT[] = { FXF_BOOST, FXF_SPIN, FXF_CHAOS };
 static const char *const FX_NAME[] = { "BOOST", "SPIN", "CHAOS" };
 
-static uint8_t  attack_seq;     /* 模擬裁判台的 attack_seq：1–255 循環 */
+static uint8_t  attack_seq;     /* simulates the referee's attack_seq: cycles through 1-255 */
 static uint8_t  attack_item;
 static uint8_t  fx_prev;
 static uint32_t fx_t_on[3];
@@ -49,13 +49,13 @@ static void print_state(void)
 {
     uint8_t cp = game_next_cp();
 
-    /* NEXT=CP1、CP2 是下一個該過的檢查點；都過了印 NEXT=FINISH（協定 v3） */
+    /* NEXT=CP1 or CP2 is the next checkpoint to pass; prints NEXT=FINISH when all are passed (protocol v3) */
     if (cp >= ZONE_CP1 + CHECKPOINT_COUNT) {
         say("NEXT=FINISH ");
     } else {
         say("NEXT=CP%u ", (unsigned)(cp - ZONE_CP1 + 1));
     }
-    say("CPS=%u ", (unsigned)game_cp_passed());   /* v4：依序過檢查點的累計次數，變了手把嗶 2 聲 */
+    say("CPS=%u ", (unsigned)game_cp_passed());   /* v4: running count of checkpoints passed in order; the handset beeps twice when it changes */
     say("LAP=%u ITEM=%s ATTACKS_SENT=%u LAST=%s FX=%02X%s\n",
                (unsigned)game_lap(), item_name((uint8_t)game_item()), (unsigned)game_attacks_sent(),
                item_name(game_last_attack()), (unsigned)game_fx_flags(),
@@ -72,7 +72,7 @@ static void print_apply(void)
                DEMO_THROTTLE, t, DEMO_STEER, s, (unsigned)PWM_CAP_NORMAL, (unsigned)cap);
 }
 
-/* 每圈主迴圈檢查效果旗標有沒有變，印 ON/OFF 與持續時間 */
+/* Check every main loop whether the effect flags changed, and print ON/OFF and the duration */
 static void watch_fx(uint32_t now)
 {
     uint8_t f = game_fx_flags();
@@ -102,7 +102,7 @@ static void watch_fx(uint32_t now)
 static void next_seq(void)
 {
     attack_seq++;
-    if (attack_seq == 0) {      /* 255 之後回到 1（0 代表還沒被攻擊） */
+    if (attack_seq == 0) {      /* goes back to 1 after 255 (0 means not attacked yet) */
         attack_seq = 1;
     }
 }
@@ -112,7 +112,7 @@ static void cmd_zone(zone_t z)
     uint8_t before = (uint8_t)game_item();
 
     game_on_zone(z);
-    if (z == ZONE_FINISH && game_new_item_event()) {    /* Issue #38：第 1、2 圈過終點拿道具 */
+    if (z == ZONE_FINISH && game_new_item_event()) {    /* Issue #38: crossing the finish on laps 1 and 2 gives an item */
         say("LAP ITEM=%s (was %s)\n", item_name((uint8_t)game_item()), item_name(before));
     }
     if (z == ZONE_ITEMBOX) {
@@ -178,7 +178,7 @@ static void stats_start(void)
                (unsigned)ITEM_COOLDOWN_MS, (unsigned)(STATS_ROUNDS * (ITEM_COOLDOWN_MS / 1000u)));
 }
 
-/* T：每 ITEM_COOLDOWN_MS 做一輪「拿道具 → 用掉」，不阻塞主迴圈 */
+/* T: one round of "get item -> use it" every ITEM_COOLDOWN_MS, without blocking the main loop */
 static void stats_step(uint32_t now)
 {
     if (!stats_on || (uint32_t)(now - stats_t) < ITEM_COOLDOWN_MS) {
@@ -186,7 +186,7 @@ static void stats_step(uint32_t now)
     }
     game_on_zone(ZONE_ITEMBOX);
     if (!game_new_item_event()) {
-        return;                 /* 冷卻差 1 ms 還沒到：下一圈再試 */
+        return;                 /* cooldown is still 1 ms short: try again in the next loop */
     }
     stats_t = now;
     stats_count[game_item()]++;
@@ -232,7 +232,7 @@ static void run_key(char c)
     case 'X': case 'x':
         game_on_zone(ZONE_TRAP);
         game_task();
-        watch_fx(millis());     /* 先印 FX SPIN ON，再印狀態 */
+        watch_fx(millis());     /* print FX SPIN ON first, then the state */
         print_state();
         break;
     case 'I': case 'i':
@@ -241,7 +241,7 @@ static void run_key(char c)
     case 'U': case 'u':
         game_on_item_button();
         game_task();
-        watch_fx(millis());     /* 先印 FX ON，再印狀態 */
+        watch_fx(millis());     /* print FX ON first, then the state */
         print_state();
         break;
     case 'B': case 'b':

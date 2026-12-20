@@ -118,7 +118,7 @@ int main(void)
             color = COLOR_OFF;
         }
         else {
-            // RACE_IDLE 或 RACE_FINISHED
+            // RACE_IDLE or RACE_FINISHED
             color = COLOR_BLUE;
         }
 
