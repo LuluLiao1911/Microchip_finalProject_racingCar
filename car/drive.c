@@ -1,13 +1,21 @@
-/* car/drive.c  ????B?H5?
- * TODO???? H5 ?????? 3 ????? PR?
+/* car/drive.c - H5 Motor Driver (Owner B)
+ * TODO: Complete H5 verification and submit a pull request.
  */
 #include "drive.h"
 #include "protocol.h"
-/* Car 2 only: left wheel -2 % always; going straight, right wheel -0/-1/-2/-3 % in turn (average -1.5 %). */
+/* Car 2 calibration:
+ * Apply a constant -2% trim to the left wheel.
+ * When driving straight, apply a cyclic 0%, -1%, -2%, -3% trim
+ * to the right wheel (average: -1.5%).
+ */
 #define CAR2_LEFT_TRIM             (-2)
 #define CAR2_STRAIGHT_RIGHT_TRIM   (0)
 #define CAR2_STRAIGHT_TRIM_STEPS   4u
-/* Steering scale in %: 100 = full, 80 = handset -100..+100 becomes -80..+80. */
+
+/* Steering sensitivity:
+ * 100 = full steering range.
+ * 80 = scale steering input from -100..+100 to -80..+80.
+ */
 #ifndef DRIVE_STEER_PCT
 #define DRIVE_STEER_PCT            80
 #endif
@@ -139,7 +147,9 @@ void drive_set(int8_t throttle, int8_t steer)
     if (s >= -DRIVE_DEADZONE && s <= DRIVE_DEADZONE) s = 0;
     s = s * DRIVE_STEER_PCT / 100;
     if (!t && !s && !slowing) {
-        /* Begin at the duty actually applied, including raw mode and trim. */
+        /* Start deceleration from the actual applied duty,
+         * including raw test mode and wheel trim adjustments.
+         */
         left_level = applied_left;
         right_level = applied_right;
         last_step = millis();
@@ -167,7 +177,9 @@ void drive_task(void)
     left_level = approach(left_level, clamp(left_goal, limit_pct));
     right_level = approach(right_level, clamp(right_goal, limit_pct));
     if (slowing) {
-        /* Allow the stop ramp to go below the minimum starting duty. */
+        /* Allow the deceleration ramp to decrease below
+         * the minimum PWM duty required to start the motors.
+         */
         output(left_level, right_level,
                (unsigned)(left_level < 0 ? -left_level : left_level),
                (unsigned)(right_level < 0 ? -right_level : right_level));
@@ -175,6 +187,9 @@ void drive_task(void)
         int trim_l = DRIVE_TRIM_L;
         int trim_r = DRIVE_TRIM_R;
 #if NODE_ID == NODE_CAR2
+        /* Apply additional wheel calibration for Car 2.
+         * The right-wheel trim cycles during straight driving.
+         */
         trim_l += CAR2_LEFT_TRIM;
         static uint8_t trim_step;
         if (left_goal == right_goal && left_goal != 0 && left_level == right_level) {
@@ -190,7 +205,9 @@ void drive_task(void)
 
 
 #ifdef H5_TEST
-/* Observe the actual PWM register; both wheels are equal in ramp test. */
+/* Read the actual PWM duty cycle from the CCP1 registers.
+ * Both wheels use the same duty cycle during the ramp test.
+ */
 unsigned motor_test_left_pct(void)
 {
     return ((unsigned)CCPR1L * 4u + ((CCP1CON >> 4) & 3u)) / 8u;
@@ -203,7 +220,9 @@ int motor_test_ramp_level(void)
     return left_level;
 }
 
-/* Raw forward duty for measuring the starting threshold. */
+/* Apply raw forward PWM duty to measure
+ * the minimum motor starting threshold.
+ */
 void motor_test_raw(uint8_t pct)
 {
     drive_stop();
